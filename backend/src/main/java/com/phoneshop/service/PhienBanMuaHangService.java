@@ -1,3 +1,4 @@
+
 package com.phoneshop.service;
 
 import java.math.BigDecimal;
@@ -5,16 +6,11 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
 import com.phoneshop.dto.PhienBanMuaHangDTO;
-import com.phoneshop.entity.ChiTietGiamGia;
-import com.phoneshop.entity.LichSuGia;
 import com.phoneshop.entity.PhienBan;
-import com.phoneshop.repository.ChiTietGiamGiaRepository;
-import com.phoneshop.repository.LichSuGiaRepository;
 import com.phoneshop.repository.PhienBanRepository;
 import com.phoneshop.repository.TonKhoRepository;
 
@@ -25,22 +21,19 @@ import com.phoneshop.repository.TonKhoRepository;
 public class PhienBanMuaHangService {
 
 	private final PhienBanRepository phienBanRepository;
-	private final LichSuGiaRepository lichSuGiaRepository;
 	private final TonKhoRepository tonKhoRepository;
-	private final ChiTietGiamGiaRepository chiTietGiamGiaRepository;
+	private final GiaBanService giaBanService;
 
-	// Constructor Injection các Repository cần sử dụng.
-	public PhienBanMuaHangService(PhienBanRepository phienBanRepository, LichSuGiaRepository lichSuGiaRepository,
-			TonKhoRepository tonKhoRepository, ChiTietGiamGiaRepository chiTietGiamGiaRepository) {
+	public PhienBanMuaHangService(PhienBanRepository phienBanRepository, TonKhoRepository tonKhoRepository,
+			GiaBanService giaBanService) {
 
 		this.phienBanRepository = phienBanRepository;
-		this.lichSuGiaRepository = lichSuGiaRepository;
 		this.tonKhoRepository = tonKhoRepository;
-		this.chiTietGiamGiaRepository = chiTietGiamGiaRepository;
+		this.giaBanService = giaBanService;
 	}
 
 	/**
-	 * Lấy danh sách phiên bản cùng giá và tồn kho theo mã sản phẩm.
+	 * Lấy danh sách phiên bản kèm giá bán, khuyến mãi và số lượng tồn kho.
 	 */
 	public List<PhienBanMuaHangDTO> layDanhSachPhienBan(Integer maSP) {
 
@@ -54,87 +47,47 @@ public class PhienBanMuaHangService {
 
 			Integer maPB = phienBan.getMaPB();
 
-			// Lấy giá bán hiện tại.
-			Optional<LichSuGia> lichSuGia = lichSuGiaRepository.findFirstByPhienBan_MaPBAndNgayKetThucIsNull(maPB);
+			// Lấy giá gốc thông qua GiaBanService.
+			BigDecimal giaGoc = giaBanService.layGiaGoc(maPB);
 
-			BigDecimal giaGoc = lichSuGia.map(LichSuGia::getGia).orElse(null);
-
+			// Lấy tổng tồn kho của phiên bản.
 			Long soLuongTon = tonKhoRepository.tinhTongSoLuongTon(maPB);
 
-			// Tạo DTO với các thông tin hiện tại.
+			// Tạo DTO với thông tin phiên bản.
 			PhienBanMuaHangDTO dto = new PhienBanMuaHangDTO(maPB, phienBan.getSku(),
 					phienBan.getCauHinhDungLuong().getRam().getDungLuong(),
 					phienBan.getCauHinhDungLuong().getRom().getDungLuong(), phienBan.getMauSac().getTenMau(), giaGoc,
 					soLuongTon);
 
-			// Giá chưa có hoặc không hợp lệ.
+			// Trường hợp chưa có giá bán hợp lệ.
 			if (giaGoc == null || giaGoc.compareTo(BigDecimal.ZERO) <= 0) {
+
 				dto.setGiaSauGiam(giaGoc);
 				dto.setPhanTramGiam(BigDecimal.ZERO);
 				dto.setCoGiamGia(false);
+
 				ketQua.add(dto);
 				continue;
 			}
 
-			// Lấy các chương trình giảm giá đang hoạt động.
-			List<ChiTietGiamGia> danhSachGiamGia = chiTietGiamGiaRepository.findKhuyenMaiDangHoatDong(maPB,
-					thoiGianHienTai);
+			// Tính giá sau giảm bằng Service dùng chung.
+			BigDecimal giaSauGiam = giaBanService.tinhGiaSauGiam(maPB, giaGoc, thoiGianHienTai);
 
-			BigDecimal mucGiamLonNhat = BigDecimal.ZERO;
-
-			for (ChiTietGiamGia chiTiet : danhSachGiamGia) {
-
-				String loaiGiamGia = chiTiet.getGiamGia().getLoaiGiamGia();
-
-				// Ưu tiên giá trị giảm riêng của phiên bản.
-				BigDecimal giaTriGiam = chiTiet.getGiaTriGiamRieng() != null ? chiTiet.getGiaTriGiamRieng()
-						: chiTiet.getGiamGia().getGiaTriGiam();
-
-				if (giaTriGiam == null || giaTriGiam.compareTo(BigDecimal.ZERO) <= 0) {
-					continue;
-				}
-
-				BigDecimal soTienGiam;
-
-				if ("PERCENT".equalsIgnoreCase(loaiGiamGia)) {
-
-					// Không cho phép giảm vượt 100%.
-					BigDecimal phanTram = giaTriGiam.min(new BigDecimal("100"));
-
-					soTienGiam = giaGoc.multiply(phanTram).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
-
-				} else if ("FIXED".equalsIgnoreCase(loaiGiamGia)) {
-
-					soTienGiam = giaTriGiam;
-
-				} else {
-					continue;
-				}
-
-				// Không giảm vượt quá giá bán.
-				soTienGiam = soTienGiam.min(giaGoc);
-
-				// Chọn mức giảm lớn nhất.
-				if (soTienGiam.compareTo(mucGiamLonNhat) > 0) {
-					mucGiamLonNhat = soTienGiam;
-				}
-			}
-
-			// Tính giá sau giảm.
-			BigDecimal giaSauGiam = giaGoc.subtract(mucGiamLonNhat);
+			// Tính số tiền được giảm.
+			BigDecimal soTienGiam = giaGoc.subtract(giaSauGiam);
 
 			// Tính phần trăm giảm thực tế.
-			BigDecimal phanTramGiam = mucGiamLonNhat.multiply(new BigDecimal("100")).divide(giaGoc, 2,
+			BigDecimal phanTramGiam = soTienGiam.multiply(new BigDecimal("100")).divide(giaGoc, 2,
 					RoundingMode.HALF_UP);
 
+			// Gán thông tin khuyến mãi vào DTO.
 			dto.setGiaSauGiam(giaSauGiam);
 			dto.setPhanTramGiam(phanTramGiam);
-			dto.setCoGiamGia(mucGiamLonNhat.compareTo(BigDecimal.ZERO) > 0);
+			dto.setCoGiamGia(soTienGiam.compareTo(BigDecimal.ZERO) > 0);
 
 			ketQua.add(dto);
 		}
 
 		return ketQua;
 	}
-
 }
