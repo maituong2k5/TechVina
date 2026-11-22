@@ -165,6 +165,7 @@ const ProductInformation = ({
       rom: phienBanDuocChon.rom,
       tenMau: phienBanDuocChon.tenMau,
       gia: phienBanDuocChon.giaSauGiam ?? phienBanDuocChon.gia,
+      soLuongTon: phienBanDuocChon.soLuongTon,
       anh: anhTheoPhienBan[phienBanDuocChon.maPB]?.[0] || null,
     };
 

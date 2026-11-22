@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 
 // Tạo Context để chia sẻ dữ liệu giỏ hàng giữa các component.
 const CartContext = createContext(null);
@@ -8,29 +8,72 @@ const CartContext = createContext(null);
  */
 export const CartProvider = ({ children }) => {
   // Danh sách sản phẩm trong giỏ hàng.
-  const [cartItems, setCartItems] = useState([]);
+  // Khôi phục giỏ hàng đã lưu khi người dùng mở lại website.
+  const [cartItems, setCartItems] = useState(() => {
+    try {
+      const savedCart = localStorage.getItem("techvina_cart");
 
-  /**
-   * Thêm sản phẩm vào giỏ hàng.
-   * Nếu phiên bản đã tồn tại thì cộng dồn số lượng.
-   */
+      if (!savedCart) return [];
+
+      const parsedCart = JSON.parse(savedCart);
+
+      // Chỉ nhận dữ liệu giỏ hàng có dạng mảng.
+      return Array.isArray(parsedCart) ? parsedCart : [];
+    } catch (error) {
+      console.error("Không thể khôi phục giỏ hàng:", error);
+      return [];
+    }
+  });
+
+  // Tự động lưu giỏ hàng khi danh sách sản phẩm thay đổi.
+  useEffect(() => {
+    try {
+      localStorage.setItem("techvina_cart", JSON.stringify(cartItems));
+    } catch (error) {
+      console.error("Không thể lưu giỏ hàng:", error);
+    }
+  }, [cartItems]);
+
+  // Thêm sản phẩm vào giỏ hàng, không vượt quá tồn kho.
   const addToCart = (product, quantity = 1) => {
+    const soLuongTon = Number(product.soLuongTon);
+
+    // Kiểm tra số lượng mua và tồn kho hợp lệ.
+    if (
+      !Number.isInteger(quantity) ||
+      quantity < 1 ||
+      !Number.isInteger(soLuongTon) ||
+      soLuongTon < 1
+    ) {
+      return;
+    }
+
     setCartItems((prevItems) => {
       const existingItem = prevItems.find((item) => item.maPB === product.maPB);
 
+      // Nếu đã có phiên bản trong giỏ, cộng dồn số lượng.
       if (existingItem) {
         return prevItems.map((item) =>
           item.maPB === product.maPB
             ? {
                 ...item,
                 gia: product.gia,
-                quantity: item.quantity + quantity,
+                soLuongTon,
+                quantity: Math.min(item.quantity + quantity, soLuongTon),
               }
             : item,
         );
       }
 
-      return [...prevItems, { ...product, quantity }];
+      // Nếu chưa có, thêm phiên bản mới.
+      return [
+        ...prevItems,
+        {
+          ...product,
+          soLuongTon,
+          quantity: Math.min(quantity, soLuongTon),
+        },
+      ];
     });
   };
 
@@ -39,14 +82,26 @@ export const CartProvider = ({ children }) => {
     setCartItems((prevItems) => prevItems.filter((item) => item.maPB !== maPB));
   };
 
-  // Cập nhật số lượng của một phiên bản trong giỏ hàng.
+  // Cập nhật số lượng nhưng không vượt quá tồn kho.
   const updateQuantity = (maPB, quantity) => {
     if (!Number.isInteger(quantity) || quantity < 1) return;
 
     setCartItems((prevItems) =>
-      prevItems.map((item) =>
-        item.maPB === maPB ? { ...item, quantity } : item,
-      ),
+      prevItems.map((item) => {
+        if (item.maPB !== maPB) return item;
+
+        const soLuongTon = Number(item.soLuongTon);
+
+        // Chỉ cập nhật khi có dữ liệu tồn kho hợp lệ.
+        if (!Number.isInteger(soLuongTon) || soLuongTon < 1) {
+          return item;
+        }
+
+        return {
+          ...item,
+          quantity: Math.min(quantity, soLuongTon),
+        };
+      }),
     );
   };
 
