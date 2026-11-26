@@ -6,6 +6,7 @@ import App from "../App";
 import HomePage from "../pages/HomePage/HomePage";
 import ProductDetail from "../pages/ProductDetail/ProductDetail";
 import LoginPage from "../pages/LoginPage/LoginPage";
+import CheckoutPage from "../pages/CheckoutPage/CheckoutPage";
 // Layout dành cho nhân viên
 import StaffLayout from "../layouts/staff/StaffLayout";
 // Import Staff Dashboard
@@ -28,6 +29,9 @@ const AppRoutes = () => {
 
         {/* Giỏ hàng */}
         <Route path="cart" element={<CartPage />} />
+
+        {/* Thanh toán đơn hàng COD */}
+        <Route path="checkout" element={<CheckoutPage />} />
 
         {/* Trang chi tiết sản phẩm */}
         <Route path="san-pham/:maSP/:maPB" element={<ProductDetail />} />

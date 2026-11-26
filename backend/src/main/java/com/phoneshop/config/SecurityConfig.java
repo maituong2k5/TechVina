@@ -74,7 +74,7 @@ public class SecurityConfig {
 						.requestMatchers("/api/khach-hang/**").hasAnyRole(RoleConfig.CUSTOMER, RoleConfig.ADMIN)
 
 						// API đặt hàng dành riêng cho khách hàng đã đăng nhập.
-						.requestMatchers("/api/don-hang/**").hasRole(RoleConfig.CUSTOMER)
+						.requestMatchers("/api/don-hang", "/api/don-hang/**").hasRole(RoleConfig.CUSTOMER)
 
 						// Các API còn lại bắt buộc phải xác thực.
 						.anyRequest().authenticated())

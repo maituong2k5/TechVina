@@ -82,6 +82,11 @@ export const CartProvider = ({ children }) => {
     setCartItems((prevItems) => prevItems.filter((item) => item.maPB !== maPB));
   };
 
+  // Xóa toàn bộ giỏ hàng sau khi đặt hàng thành công.
+  const clearCart = () => {
+    setCartItems([]);
+  };
+
   // Cập nhật số lượng nhưng không vượt quá tồn kho.
   const updateQuantity = (maPB, quantity) => {
     if (!Number.isInteger(quantity) || quantity < 1) return;
@@ -122,6 +127,7 @@ export const CartProvider = ({ children }) => {
         addToCart,
         removeFromCart,
         updateQuantity,
+        clearCart,
       }}
     >
       {children}
