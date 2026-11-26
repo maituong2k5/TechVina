@@ -53,21 +53,19 @@ public class GlobalExceptionHandler {
 	}
 
 	/**
-	 * Xử lý lỗi dữ liệu đăng ký đã tồn tại.
+	 * Xử lý lỗi dữ liệu đầu vào không hợp lệ.
 	 *
-	 * @param exception ngoại lệ chứa thông báo lỗi
-	 * @return thông báo lỗi và HTTP 409
+	 * Ví dụ: thiếu thông tin người nhận, số lượng đặt hàng không hợp lệ.
 	 */
 	@ExceptionHandler(IllegalArgumentException.class)
-	public ResponseEntity<Map<String, String>> xuLyLoiDuLieuTrungLap(IllegalArgumentException exception) {
+	public ResponseEntity<Map<String, String>> xuLyDuLieuKhongHopLe(IllegalArgumentException exception) {
 
-		// Tạo đối tượng chứa thông báo lỗi.
 		Map<String, String> error = new HashMap<>();
 
 		error.put("message", exception.getMessage());
 
-		// Trả về HTTP 409 Conflict.
-		return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+		// Trả về HTTP 400 Bad Request.
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
 	}
 
 	/**

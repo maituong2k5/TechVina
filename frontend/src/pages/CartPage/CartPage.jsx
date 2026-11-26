@@ -105,9 +105,9 @@ const CartPage = () => {
                 <strong>{formatCurrency(cartTotal)}</strong>
               </div>
 
-              <button type="button" disabled>
+              <Link to="/checkout" className="cart-page__checkout-btn">
                 Tiến hành thanh toán
-              </button>
+              </Link>
 
               <Link to="/">Tiếp tục mua sắm</Link>
             </aside>

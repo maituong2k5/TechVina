@@ -18,6 +18,9 @@ public class DatHangRequestDTO {
 	private String quanHuyen;
 	private String phuongXa;
 	private String diaChiChiTiet;
+	// NEW: Địa chỉ sau sáp nhập.
+	// OLD: Địa chỉ trước sáp nhập.
+	private String loaiDiaChi;
 
 	// Danh sách phiên bản sản phẩm cần mua.
 	private List<ChiTietDatHangRequestDTO> danhSachSanPham;
@@ -80,4 +83,13 @@ public class DatHangRequestDTO {
 	public void setDanhSachSanPham(List<ChiTietDatHangRequestDTO> danhSachSanPham) {
 		this.danhSachSanPham = danhSachSanPham;
 	}
+
+	public String getLoaiDiaChi() {
+		return loaiDiaChi;
+	}
+
+	public void setLoaiDiaChi(String loaiDiaChi) {
+		this.loaiDiaChi = loaiDiaChi;
+	}
+
 }
