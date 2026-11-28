@@ -58,8 +58,13 @@ export const AuthProvider = ({ children }) => {
    * Đăng nhập bằng Amazon Cognito.
    * Chuyển trình duyệt đến trang đăng nhập Cognito.
    */
+
   const dangNhap = () => {
-    return cognito.signinRedirect();
+    return cognito.signinRedirect({
+      state: {
+        returnTo: window.location.pathname,
+      },
+    });
   };
 
   /**

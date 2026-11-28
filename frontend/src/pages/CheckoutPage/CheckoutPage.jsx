@@ -1,19 +1,28 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useCart } from "../../context/CartContext";
 import { useEffect, useState } from "react";
 import Select from "react-select";
+import { useAuth } from "../../context/AuthContext";
 import {
   getProvinces,
   getWards,
   getDistricts,
   getOldWards,
 } from "../../services/addressApi";
+
+import { createCodOrder } from "../../services/orderApi";
+
 import "./CheckoutPage.scss";
 
 const CheckoutPage = () => {
-  const { cartItems, cartCount, cartTotal } = useCart();
+  const { cartItems, cartCount, cartTotal, clearCart } = useCart();
+  // Lấy trạng thái đăng nhập và Access Token từ Cognito.
+
+  const { accessToken, isAuthenticated, dangNhap } = useAuth();
 
   const [checkoutError, setCheckoutError] = useState("");
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Chế độ nhập địa chỉ giao hàng.
   // "new": Địa chỉ sau sáp nhập.
@@ -251,17 +260,82 @@ const CheckoutPage = () => {
     return null;
   };
 
-  // Kiểm tra thông tin trước khi xác nhận đặt hàng.
-  const handleCheckout = () => {
-    const error = validateShippingInfo();
+  const buildOrderData = () => {
+    return {
+      hoTenNguoiNhan: shippingInfo.hoTenNguoiNhan.trim(),
+      soDienThoaiNguoiNhan: shippingInfo.soDienThoaiNguoiNhan.trim(),
 
-    if (error) {
-      setCheckoutError(error);
+      loaiDiaChi: addressMode === "new" ? "NEW" : "OLD",
+      tinhThanh: shippingInfo.tinhThanh.trim(),
+      quanHuyen: addressMode === "old" ? shippingInfo.quanHuyen.trim() : null,
+      phuongXa: shippingInfo.phuongXa.trim(),
+      diaChiChiTiet: shippingInfo.diaChiChiTiet.trim(),
+
+      danhSachSanPham: cartItems.map((item) => ({
+        maPB: item.maPB,
+        soLuong: item.quantity,
+      })),
+    };
+  };
+
+  const navigate = useNavigate();
+
+  // Kiểm tra thông tin trước khi xác nhận đặt hàng.
+  const handleCheckout = async () => {
+    // Ngăn gửi nhiều yêu cầu cùng lúc.
+    if (isSubmitting) return;
+
+    // Kiểm tra trạng thái đăng nhập Cognito.
+
+    if (!isAuthenticated || !accessToken) {
+      setCheckoutError("Vui lòng đăng nhập để tiếp tục đặt hàng.");
+
+      try {
+        await dangNhap();
+      } catch (error) {
+        console.error("Không thể chuyển đến trang đăng nhập:", error);
+        setCheckoutError("Không thể mở trang đăng nhập. Vui lòng thử lại.");
+      }
+
+      return;
+    }
+
+    const validationError = validateShippingInfo();
+
+    if (validationError) {
+      setCheckoutError(validationError);
       return;
     }
 
     setCheckoutError("");
-    console.log("Thông tin giao hàng hợp lệ.");
+    setIsSubmitting(true);
+
+    try {
+      // Chuẩn bị dữ liệu đơn hàng.
+      const orderData = buildOrderData();
+
+      // Gửi yêu cầu đặt hàng COD đến Backend.
+      const result = await createCodOrder(orderData, accessToken);
+
+      // Xóa giỏ hàng sau khi Backend xác nhận thành công.
+      clearCart();
+
+      // Chuyển đến trang xác nhận và truyền kết quả đơn hàng.
+      navigate("/order-success", {
+        replace: true,
+        state: {
+          order: result,
+        },
+      });
+    } catch (error) {
+      console.error("Lỗi đặt hàng COD:", error);
+
+      setCheckoutError(
+        error.message || "Không thể đặt hàng. Vui lòng thử lại.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const formatCurrency = (price) =>
@@ -660,10 +734,12 @@ const CheckoutPage = () => {
 
             <button
               type="button"
-              className="checkout-page__submit"
               onClick={handleCheckout}
+              disabled={isSubmitting || cartItems.length === 0}
             >
-              Xác nhận đặt hàng COD
+              {isSubmitting
+                ? "Đang xử lý đơn hàng..."
+                : "Xác nhận đặt hàng COD"}
             </button>
 
             <Link to="/cart">Quay lại giỏ hàng</Link>

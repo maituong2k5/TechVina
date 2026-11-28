@@ -185,6 +185,13 @@ const HeaderMain = () => {
                     Trang cá nhân
                   </Dropdown.Item>
 
+                  {/* Chỉ khách hàng mới có quyền xem đơn hàng cá nhân. */}
+                  {user.vaiTro === "CUSTOMER" && (
+                    <Dropdown.Item as={Link} to="/my-orders">
+                      Đơn hàng của tôi
+                    </Dropdown.Item>
+                  )}
+
                   {/* Kiểm tra liên kết Cognito với MySQL. */}
                   <Dropdown.Item
                     as="button"
