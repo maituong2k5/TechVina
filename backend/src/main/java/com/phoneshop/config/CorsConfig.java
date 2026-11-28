@@ -21,7 +21,8 @@ public class CorsConfig {
 			@Override
 			public void addCorsMappings(CorsRegistry registry) {
 
-				registry.addMapping("/api/**").allowedOrigins("http://localhost:5173")
+				registry.addMapping("/api/**")
+						.allowedOrigins("http://localhost:5173", "https://d3eaxah39tohf.cloudfront.net")
 						.allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS").allowedHeaders("*")
 						.allowCredentials(true);
 			}
