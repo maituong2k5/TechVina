@@ -1,7 +1,9 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect } from "react";
 
 // Hook lấy thông tin xác thực từ Amazon Cognito.
 import { useAuth as useCognitoAuth } from "react-oidc-context";
+
+import { createCustomerIfMissing } from "../services/cognitoAccountApi";
 
 // Tạo Context quản lý trạng thái đăng nhập của TechVina.
 const AuthContext = createContext(null);
@@ -36,6 +38,29 @@ export const AuthProvider = ({ children }) => {
 
   // Đồng bộ trạng thái xác thực từ Cognito.
   const isAuthenticated = cognito.isAuthenticated;
+
+  useEffect(() => {
+    if (
+      !isAuthenticated ||
+      !accessToken ||
+      vaiTro !== "CUSTOMER" ||
+      groups.includes("ADMIN") ||
+      groups.includes("STAFF")
+    ) {
+      return;
+    }
+
+    const dongBoKhachHang = async () => {
+      try {
+        const result = await createCustomerIfMissing(accessToken);
+        console.log("Đã liên kết khách hàng với MySQL:", result);
+      } catch (error) {
+        console.error("Không thể liên kết khách hàng với MySQL:", error);
+      }
+    };
+
+    dongBoKhachHang();
+  }, [isAuthenticated, accessToken, vaiTro]);
 
   // Tạo thông tin người dùng cho TechVina.
   const user =
