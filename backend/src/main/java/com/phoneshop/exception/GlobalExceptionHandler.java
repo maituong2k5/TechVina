@@ -7,6 +7,7 @@ import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -104,6 +105,17 @@ public class GlobalExceptionHandler {
 
 		// Trả về HTTP 500 Internal Server Error.
 		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+	}
+
+	/**
+	 * Xử lý trường hợp người dùng không có quyền truy cập.
+	 */
+	@ExceptionHandler(AccessDeniedException.class)
+	public ResponseEntity<Map<String, String>> xuLyKhongCoQuyen(AccessDeniedException exception) {
+
+		Map<String, String> error = Map.of("message", "Bạn không có quyền truy cập tài nguyên này.");
+
+		return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
 	}
 
 }

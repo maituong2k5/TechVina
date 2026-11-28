@@ -1,0 +1,87 @@
+.my-orders-page {
+  min-height: 70vh;
+  padding: 40px 20px;
+  background-color: #f3f6fb;
+
+  .my-orders-container {
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+
+    h1 {
+      color: #102b50;
+      font-size: 30px;
+      font-weight: 700;
+      margin-bottom: 30px;
+    }
+  }
+
+  .my-orders-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .my-orders-item {
+    padding: 25px 30px;
+    background-color: #fff;
+    border: 1px solid #e1e7f0;
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(15, 35, 65, 0.04);
+
+    h2 {
+      color: #1769d2;
+      font-size: 21px;
+      font-weight: 700;
+      margin-bottom: 20px;
+    }
+
+    p {
+      color: #34445b;
+      margin-bottom: 12px;
+      font-size: 16px;
+
+      &:last-child {
+        margin-bottom: 0;
+      }
+
+      strong {
+        color: #102b50;
+      }
+    }
+  }
+
+  button,
+  a {
+    display: inline-block;
+    padding: 12px 22px;
+    background-color: #1769d2;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+
+    &:hover {
+      background-color: #1254aa;
+      color: #fff;
+    }
+  }
+
+  @media (max-width: 576px) {
+    padding: 25px 15px;
+
+    .my-orders-container h1 {
+      font-size: 25px;
+    }
+
+    .my-orders-item {
+      padding: 20px;
+
+      h2 {
+        font-size: 19px;
+      }
+    }
+  }
+}

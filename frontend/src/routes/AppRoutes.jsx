@@ -1,5 +1,5 @@
 import { Routes, Route } from "react-router-dom";
-
+import MyOrdersPage from "../pages/MyOrdersPage/MyOrdersPage";
 import App from "../App";
 
 // Import các trang khách hàng
@@ -13,6 +13,8 @@ import StaffLayout from "../layouts/staff/StaffLayout";
 import StaffDashboard from "../pages/Staff/Dashboard/StaffDashboard";
 
 import CartPage from "../pages/CartPage/CartPage";
+import OrderSuccessPage from "../pages/OrderSuccessPage/OrderSuccessPage";
+import OrderDetailPage from "../pages/OrderDetailPage/OrderDetailPage";
 
 const AppRoutes = () => {
   return (
@@ -32,6 +34,9 @@ const AppRoutes = () => {
 
         {/* Thanh toán đơn hàng COD */}
         <Route path="checkout" element={<CheckoutPage />} />
+        <Route path="order-success" element={<OrderSuccessPage />} />
+        <Route path="my-orders" element={<MyOrdersPage />} />
+        <Route path="my-orders/:maDH" element={<OrderDetailPage />} />
 
         {/* Trang chi tiết sản phẩm */}
         <Route path="san-pham/:maSP/:maPB" element={<ProductDetail />} />

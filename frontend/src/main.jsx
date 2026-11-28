@@ -30,12 +30,23 @@ import AppRoutes from "./routes/AppRoutes.jsx";
  * Thư viện sẽ xử lý Code để lấy token.
  * Sau đó hàm này xóa tham số xác thực khỏi URL.
  */
-const onSigninCallback = () => {
-  window.history.replaceState(
-    {},
-    document.title,
-    window.location.pathname + window.location.hash,
-  );
+
+const onSigninCallback = (user) => {
+  // Lấy đường dẫn được ghi nhớ trước khi đăng nhập.
+  const returnTo = user?.state?.returnTo;
+
+  // Chỉ cho phép chuyển hướng đến đường dẫn nội bộ.
+  const targetPath =
+    typeof returnTo === "string" &&
+    returnTo.startsWith("/") &&
+    !returnTo.startsWith("//") &&
+    !returnTo.startsWith("/\\")
+      ? returnTo
+      : "/";
+
+  // Xóa các tham số xác thực và chuyển về trang trước đó.
+  window.history.replaceState({}, document.title, targetPath);
+  window.location.replace(targetPath);
 };
 
 // Khởi tạo ứng dụng ReactJS.

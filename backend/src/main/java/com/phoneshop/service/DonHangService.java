@@ -16,8 +16,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.phoneshop.dto.ChiTietDatHangRequestDTO;
+import com.phoneshop.dto.ChiTietDonHangResponseDTO;
 import com.phoneshop.dto.DatHangRequestDTO;
 import com.phoneshop.dto.DatHangResponseDTO;
+import com.phoneshop.dto.DonHangDetailDTO;
+import com.phoneshop.dto.DonHangSummaryDTO;
 import com.phoneshop.entity.ChiTietDonHang;
 import com.phoneshop.entity.DonHang;
 import com.phoneshop.entity.KhachHang;
@@ -169,6 +172,61 @@ public class DonHangService {
 		return new DatHangResponseDTO(donHang.getMaDH(), donHang.getTongTien(),
 				donHang.getTrangThaiDonHang().getTenTrangThai(), "COD", "CHUA_THANH_TOAN", donHang.getNgayDat());
 
+	}
+
+	/**
+	 * Lấy danh sách đơn hàng của khách hàng đang đăng nhập. Khách hàng được xác
+	 * định từ Cognito Sub đã xác thực.
+	 */
+	@Transactional(readOnly = true)
+	public List<DonHangSummaryDTO> layDanhSachDonHang(String cognitoSub) {
+
+		// Xác định khách hàng từ Cognito.
+		KhachHang khachHang = layKhachHangHienTai(cognitoSub);
+
+		// Chỉ lấy những đơn hàng thuộc khách hàng này.
+		List<DonHang> danhSachDonHang = donHangRepository
+				.findByKhachHang_MaKHOrderByNgayDatDescMaDHDesc(khachHang.getMaKH());
+
+		// Chuyển Entity thành DTO trước khi trả về Frontend.
+		return danhSachDonHang.stream()
+				.map(donHang -> new DonHangSummaryDTO(donHang.getMaDH(),
+						donHang.getTrangThaiDonHang().getTenTrangThai(), donHang.getTongTien(), donHang.getNgayDat()))
+				.toList();
+	}
+
+	/**
+	 * Lấy chi tiết đơn hàng của khách hàng đang đăng nhập. Chỉ cho phép xem đơn
+	 * hàng thuộc chính khách hàng đó.
+	 */
+	@Transactional(readOnly = true)
+	public DonHangDetailDTO layChiTietDonHang(Integer maDH, String cognitoSub) {
+
+		// Xác định khách hàng từ Cognito.
+		KhachHang khachHang = layKhachHangHienTai(cognitoSub);
+
+		// Tìm đơn hàng trong MySQL.
+		DonHang donHang = donHangRepository.findById(maDH)
+				.orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn hàng"));
+
+		// Kiểm tra đơn hàng có thuộc khách hàng đang đăng nhập không.
+		if (!donHang.getKhachHang().getMaKH().equals(khachHang.getMaKH())) {
+			throw new org.springframework.security.access.AccessDeniedException("Bạn không có quyền xem đơn hàng này");
+		}
+
+		// Lấy danh sách sản phẩm trong đơn hàng.
+		List<ChiTietDonHangResponseDTO> danhSachSanPham = chiTietDonHangRepository
+				.findByDonHang_MaDHOrderByMaCTDHAsc(maDH).stream()
+				.map(chiTiet -> new ChiTietDonHangResponseDTO(chiTiet.getPhienBan().getMaPB(),
+						chiTiet.getPhienBan().getSanPham().getTenSP(), chiTiet.getSoLuong(), chiTiet.getDonGia(),
+						chiTiet.getThanhTien()))
+				.toList();
+
+		// Trả về thông tin đơn hàng và danh sách sản phẩm.
+		return new DonHangDetailDTO(donHang.getMaDH(), donHang.getTrangThaiDonHang().getTenTrangThai(),
+				donHang.getNgayDat(), donHang.getHoTenNguoiNhan(), donHang.getSoDienThoaiNguoiNhan(),
+				donHang.getTinhThanh(), donHang.getQuanHuyen(), donHang.getPhuongXa(), donHang.getDiaChiChiTiet(),
+				donHang.getTongTien(), danhSachSanPham);
 	}
 
 	/**
