@@ -244,6 +244,14 @@ fi
         echo "ERROR: Checksum mismatch for $filename"
         exit 1
     fi
+
+
+    if [[ -z "$saved_checksum" ]]; then
+        echo "PENDING: Migration $filename has not been applied."
+    else
+        echo "APPLIED: Migration $filename already exists."
+    fi
+
 done
 
 echo "Migration checksum verification: OK"
