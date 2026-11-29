@@ -256,3 +256,28 @@ done
 
 echo "Migration checksum verification: OK"
 
+
+# Kiểm tra các migration đã triển khai có còn trong thư mục SQL.
+echo "Checking migration history consistency..."
+
+saved_versions="$(MYSQL_PWD="$DB_PASSWORD" mysql \
+    --host="$DB_HOST" \
+    --port="$DB_PORT" \
+    --user="$DB_USERNAME" \
+    --database="$DB_NAME" \
+    --batch \
+    --skip-column-names \
+    --execute="SELECT version FROM schema_migrations;")"
+
+while IFS= read -r version; do
+    [[ -z "$version" ]] && continue
+
+    if [[ -z "${MIGRATION_VERSIONS[$version]:-}" ]]; then
+        echo "ERROR: Applied migration $version is missing from migration files."
+        exit 1
+    fi
+done <<< "$saved_versions"
+
+echo "Migration history consistency: OK"
+
+
