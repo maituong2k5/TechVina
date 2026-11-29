@@ -4,6 +4,25 @@
 # Dừng script khi xảy ra lỗi.
 set -euo pipefail
 
+
+# Ngăn nhiều tiến trình triển khai Database chạy đồng thời trên EC2.
+LOCK_FILE="/var/lock/techvina-database-deploy.lock"
+
+if ! command -v flock >/dev/null 2>&1; then
+    echo "ERROR: flock is not installed."
+    exit 1
+fi
+
+exec 9>"$LOCK_FILE"
+
+if ! flock -n 9; then
+    echo "ERROR: Another database deployment is running."
+    exit 1
+fi
+
+echo "Database deployment lock acquired."
+
+
 # Thông báo bắt đầu triển khai.
 echo "================================="
 echo "TechVina Database Migration"
