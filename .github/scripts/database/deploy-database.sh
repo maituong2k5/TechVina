@@ -176,6 +176,20 @@ shopt -s nullglob
 migration_files=("$MIGRATION_DIR"/V*.sql)
 shopt -u nullglob
 
+
+# Sắp xếp migration theo số phiên bản.
+
+mapfile -t migration_files < <(
+    printf '%s\n' "${migration_files[@]}" | sort -V
+)
+
+echo "Migration execution order:"
+
+for migration_file in "${migration_files[@]}"; do
+    echo "  $(basename "$migration_file")"
+done
+
+
 if (( ${#migration_files[@]} == 0 )); then
     echo "ERROR: No SQL migration files found."
     exit 1
