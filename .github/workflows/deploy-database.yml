@@ -97,7 +97,7 @@ jobs:
       - name: Checkout source code
         uses: actions/checkout@v4
 
-       - name: Debug GitHub OIDC claims
+      - name: Debug GitHub OIDC claims
         uses: actions/github-script@v8
         with:
           script: |
