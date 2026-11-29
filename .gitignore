@@ -39,3 +39,5 @@
 
 # Bỏ qua cấu hình Annotation Processing riêng của Eclipse.
 /backend/.factorypath
+
+.github/scripts/database/*.backup
