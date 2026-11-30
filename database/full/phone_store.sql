@@ -273,7 +273,7 @@ CREATE TABLE `diachi` (
   `HoTenNguoiNhan` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
   `SoDienThoai` varchar(15) COLLATE utf8mb4_unicode_ci NOT NULL,
   `TinhThanh` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `QuanHuyen` varchar(25) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `QuanHuyen` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `PhuongXa` varchar(25) COLLATE utf8mb4_unicode_ci NOT NULL,
   `DiaChiChiTiet` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `MacDinh` tinyint(1) NOT NULL DEFAULT '0',
@@ -1111,4 +1111,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-11-30 23:02:20
+-- Dump completed on 2026-11-30 23:39:45
