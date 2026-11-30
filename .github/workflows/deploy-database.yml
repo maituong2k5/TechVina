@@ -105,7 +105,7 @@ jobs:
           REGION="ap-southeast-1"
           OBJECT="s3://techvina-backend-artifacts-2026/releases/database/${GITHUB_SHA}/database-release.tar.gz"
           WORKDIR="/tmp/techvina-database-${GITHUB_SHA}"
-          CMD="set -euo pipefail; mkdir -p '${WORKDIR}'; aws s3 cp '${OBJECT}' '${WORKDIR}/database-release.tar.gz' --region '${REGION}' --only-show-errors; tar -xzf '${WORKDIR}/database-release.tar.gz' -C '${WORKDIR}'; bash -n '${WORKDIR}/deploy-database.sh'; sudo bash '${WORKDIR}/deploy-database.sh' '${WORKDIR}/migrations' --apply"
+          CMD="set -eu; mkdir -p '${WORKDIR}'; aws s3 cp '${OBJECT}' '${WORKDIR}/database-release.tar.gz' --region '${REGION}' --only-show-errors; tar -xzf '${WORKDIR}/database-release.tar.gz' -C '${WORKDIR}'; bash -n '${WORKDIR}/deploy-database.sh'; sudo bash '${WORKDIR}/deploy-database.sh' '${WORKDIR}/migrations' --apply"
           jq -n --arg cmd "$CMD" '{commands:[$cmd],executionTimeout:["1800"]}' > ssm-database.json
 
           COMMAND_ID="$(aws ssm send-command \
