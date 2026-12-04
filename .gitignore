@@ -41,3 +41,16 @@
 /backend/.factorypath
 
 .github/scripts/database/*.backup
+
+# Eclipse IDE
+/backend/.classpath
+/backend/.project
+/backend/.settings/
+
+# Backend archive
+/backend.zip
+
+# Eclipse IDE
+**/.classpath
+**/.project
+**/.settings/
