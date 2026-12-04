@@ -42,15 +42,24 @@
 
 .github/scripts/database/*.backup
 
+# ==========================================
 # Eclipse IDE
+# ==========================================
 /backend/.classpath
 /backend/.project
 /backend/.settings/
 
-# Backend archive
-/backend.zip
-
-# Eclipse IDE
+# Bỏ qua file cấu hình Eclipse ở các thư mục khác
 **/.classpath
 **/.project
 **/.settings/
+
+# ==========================================
+# Backend archive
+# ==========================================
+/backend.zip
+
+# ==========================================
+# Local configuration - Sensitive data
+# ==========================================
+/backend/src/main/resources/application-local.properties
