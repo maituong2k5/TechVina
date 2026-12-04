@@ -41,3 +41,6 @@
 /backend/.factorypath
 
 .github/scripts/database/*.backup
+
+backend/.settings/
+backend/src/main/resources/application-local.properties
