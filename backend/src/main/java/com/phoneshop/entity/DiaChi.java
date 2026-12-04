@@ -37,7 +37,7 @@ public class DiaChi {
 	@Column(name = "TinhThanh", nullable = false, length = 100)
 	private String tinhThanh;
 
-	@Column(name = "QuanHuyen", nullable = false, length = 100)
+	@Column(name = "QuanHuyen", nullable = true, length = 100)
 	private String quanHuyen;
 
 	@Column(name = "PhuongXa", nullable = false, length = 100)
