@@ -1,0 +1,17 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    image: techvina-backend:1.0
+
+    container_name: techvina-backend
+
+    ports:
+      - "8080:8080"
+
+    env_file:
+      - ./backend/.env
+
+    restart: unless-stopped

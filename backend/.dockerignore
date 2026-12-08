@@ -1,0 +1,27 @@
+# Maven build output
+target/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Eclipse / Spring Tools
+.settings/
+.classpath
+.project
+.factorypath
+
+# IDE
+.idea/
+.vscode/
+
+# Git
+.git/
+.gitignore
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
