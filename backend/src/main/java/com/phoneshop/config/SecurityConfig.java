@@ -55,37 +55,45 @@ public class SecurityConfig {
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
 				// Cấu hình quyền truy cập API.
-				.authorizeHttpRequests(auth -> auth
+				.authorizeHttpRequests(auth -> {
 
-						.dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+					if ("local".equalsIgnoreCase(authMode)) {
+						auth.requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh",
+								"/api/auth/logout").permitAll();
+					} else {
+						auth.requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh",
+								"/api/auth/logout").denyAll();
+					}
+					auth
 
-						// Kiểm tra sức khỏe Backend.
-						.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+							.dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
 
-						// API công khai.
-						.requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh",
-								"/api/auth/logout", "/api/san-pham/noi-bat")
-						.permitAll()
+							// Kiểm tra sức khỏe Backend.
+							.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
 
-						// API xem thông tin sản phẩm.
-						.requestMatchers(HttpMethod.GET, "/api/san-pham/*/chi-tiet", "/api/san-pham/*/phien-ban",
-								"/api/phien-ban/*/anh", "/api/danh-muc/active", "/api/thong-so-ky-thuat/**")
-						.permitAll()
+							// API xem sản phẩm nổi bật công khai.
+							.requestMatchers(HttpMethod.GET, "/api/san-pham/noi-bat").permitAll()
 
-						// API dành riêng cho quản trị viên.
-						.requestMatchers("/api/admin/**").hasRole(RoleConfig.ADMIN)
+							// API xem thông tin sản phẩm.
+							.requestMatchers(HttpMethod.GET, "/api/san-pham/*/chi-tiet", "/api/san-pham/*/phien-ban",
+									"/api/phien-ban/*/anh", "/api/danh-muc/active", "/api/thong-so-ky-thuat/**")
+							.permitAll()
 
-						// API dành cho nhân viên và quản trị viên.
-						.requestMatchers("/api/nhan-vien/**").hasAnyRole(RoleConfig.STAFF, RoleConfig.ADMIN)
+							// API dành riêng cho quản trị viên.
+							.requestMatchers("/api/admin/**").hasRole(RoleConfig.ADMIN)
 
-						// API dành cho khách hàng và quản trị viên.
-						.requestMatchers("/api/khach-hang/**").hasAnyRole(RoleConfig.CUSTOMER, RoleConfig.ADMIN)
+							// API dành cho nhân viên và quản trị viên.
+							.requestMatchers("/api/nhan-vien/**").hasAnyRole(RoleConfig.STAFF, RoleConfig.ADMIN)
 
-						// API đặt hàng dành riêng cho khách hàng.
-						.requestMatchers("/api/don-hang", "/api/don-hang/**").hasRole(RoleConfig.CUSTOMER)
+							// API dành cho khách hàng và quản trị viên.
+							.requestMatchers("/api/khach-hang/**").hasAnyRole(RoleConfig.CUSTOMER, RoleConfig.ADMIN)
 
-						// Các API còn lại yêu cầu xác thực.
-						.anyRequest().authenticated());
+							// API đặt hàng dành riêng cho khách hàng.
+							.requestMatchers("/api/don-hang", "/api/don-hang/**").hasRole(RoleConfig.CUSTOMER)
+
+							// Các API còn lại yêu cầu xác thực.
+							.anyRequest().authenticated();
+				});
 
 		// Xác thực JWT Local.
 		if ("local".equalsIgnoreCase(authMode)) {

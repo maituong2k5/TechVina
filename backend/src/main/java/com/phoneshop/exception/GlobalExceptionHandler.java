@@ -5,12 +5,15 @@ import java.util.HashMap;
 import java.util.Map;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Xử lý tập trung các ngoại lệ phát sinh từ REST API.
@@ -87,6 +90,48 @@ public class GlobalExceptionHandler {
 
 		// Trả về HTTP 409 Conflict.
 		return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+	}
+
+	/**
+	 * Xử lý ngoại lệ HTTP được phát sinh từ Service. Giữ nguyên mã trạng thái HTTP
+	 * của ngoại lệ.
+	 */
+	@ExceptionHandler(ResponseStatusException.class)
+	public ResponseEntity<Map<String, String>> xuLyLoiHttp(ResponseStatusException exception) {
+
+		Map<String, String> error = new HashMap<>();
+
+		String message = exception.getReason();
+
+		if (message == null || message.isBlank()) {
+			message = "Yêu cầu không thể thực hiện.";
+		}
+
+		error.put("message", message);
+
+		return ResponseEntity.status(exception.getStatusCode()).body(error);
+	}
+
+	// Xử lý lỗi xung đột khi khóa dữ liệu.
+	@ExceptionHandler(PessimisticLockingFailureException.class)
+	public ResponseEntity<Map<String, String>> xuLyLoiKhoaDuLieu(PessimisticLockingFailureException exception) {
+
+		Map<String, String> error = new HashMap<>();
+
+		error.put("message", "Dữ liệu đang được xử lý. Vui lòng thử lại sau.");
+
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+	}
+
+	// Xử lý lỗi khi tham số truyền vào API sai kiểu dữ liệu.
+	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
+	public ResponseEntity<Map<String, String>> xuLySaiKieuDuLieu(MethodArgumentTypeMismatchException exception) {
+
+		Map<String, String> error = new HashMap<>();
+
+		error.put("message", "Tham số " + exception.getName() + " không hợp lệ");
+
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
 	}
 
 	/**
