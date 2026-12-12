@@ -30,7 +30,7 @@ public class ThanhToan {
 	private DonHang donHang;
 
 	// Phương thức thanh toán
-	@Column(name = "PhuongThuc", nullable = false, length = 50)
+	@Column(name = "PhuongThuc", nullable = false, length = 30)
 	private String phuongThuc;
 
 	// Số tiền thanh toán
@@ -38,7 +38,7 @@ public class ThanhToan {
 	private BigDecimal soTien;
 
 	// Trạng thái thanh toán
-	@Column(name = "TrangThai", nullable = false, length = 50)
+	@Column(name = "TrangThai", nullable = false, length = 30)
 	private String trangThai;
 
 	// Thời điểm thanh toán

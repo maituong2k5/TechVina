@@ -15,3 +15,28 @@ services:
       - ./backend/.env
 
     restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_AWS_REGION: ${VITE_AWS_REGION:?Required}
+        VITE_COGNITO_USER_POOL_ID: ${VITE_COGNITO_USER_POOL_ID:?Required}
+        VITE_COGNITO_CLIENT_ID: ${VITE_COGNITO_CLIENT_ID:?Required}
+        VITE_COGNITO_DOMAIN: ${VITE_COGNITO_DOMAIN:?Required}
+        VITE_COGNITO_REDIRECT_URI: "http://localhost:5173/"
+        VITE_COGNITO_LOGOUT_URI: "http://localhost:5173/"
+        VITE_API_BASE_URL: ""
+
+    image: techvina-frontend:1.0
+
+    container_name: techvina-frontend
+
+    ports:
+      - "5173:80"
+
+    depends_on:
+      - backend
+
+    restart: unless-stopped
