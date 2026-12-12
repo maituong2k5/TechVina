@@ -24,6 +24,7 @@ import com.phoneshop.dto.DonHangSummaryDTO;
 import com.phoneshop.entity.ChiTietDonHang;
 import com.phoneshop.entity.DonHang;
 import com.phoneshop.entity.KhachHang;
+import com.phoneshop.entity.PhanBoTonKho;
 import com.phoneshop.entity.PhienBan;
 import com.phoneshop.entity.ThanhToan;
 import com.phoneshop.entity.TonKho;
@@ -31,6 +32,7 @@ import com.phoneshop.entity.TrangThaiDonHang;
 import com.phoneshop.repository.ChiTietDonHangRepository;
 import com.phoneshop.repository.DonHangRepository;
 import com.phoneshop.repository.KhachHangRepository;
+import com.phoneshop.repository.PhanBoTonKhoRepository;
 import com.phoneshop.repository.PhienBanRepository;
 import com.phoneshop.repository.ThanhToanRepository;
 import com.phoneshop.repository.TonKhoRepository;
@@ -50,11 +52,13 @@ public class DonHangService {
 	private final ThanhToanRepository thanhToanRepository;
 	private final TrangThaiDonHangRepository trangThaiDonHangRepository;
 	private final GiaBanService giaBanService;
+	private final PhanBoTonKhoRepository phanBoTonKhoRepository;
 
 	public DonHangService(KhachHangRepository khachHangRepository, PhienBanRepository phienBanRepository,
 			TonKhoRepository tonKhoRepository, DonHangRepository donHangRepository,
 			ChiTietDonHangRepository chiTietDonHangRepository, ThanhToanRepository thanhToanRepository,
-			TrangThaiDonHangRepository trangThaiDonHangRepository, GiaBanService giaBanService) {
+			TrangThaiDonHangRepository trangThaiDonHangRepository, GiaBanService giaBanService,
+			PhanBoTonKhoRepository phanBoTonKhoRepository) {
 
 		this.khachHangRepository = khachHangRepository;
 		this.phienBanRepository = phienBanRepository;
@@ -64,6 +68,7 @@ public class DonHangService {
 		this.thanhToanRepository = thanhToanRepository;
 		this.trangThaiDonHangRepository = trangThaiDonHangRepository;
 		this.giaBanService = giaBanService;
+		this.phanBoTonKhoRepository = phanBoTonKhoRepository;
 	}
 
 	/**
@@ -83,6 +88,9 @@ public class DonHangService {
 
 		// Lưu giá sau khuyến mãi của từng phiên bản trong đơn hàng.
 		Map<Integer, BigDecimal> bangGiaDatHang = new HashMap<>();
+
+		// Lưu phân bổ tồn kho theo mã phiên bản sản phẩm.
+		Map<Integer, List<PhanBoTonKho>> bangPhanBoTonKho = new HashMap<>();
 
 		// Sắp xếp phiên bản theo maPB để khóa tồn kho nhất quán.
 		List<ChiTietDatHangRequestDTO> danhSachSanPham = new ArrayList<>(request.getDanhSachSanPham());
@@ -134,8 +142,11 @@ public class DonHangService {
 			// Cộng thành tiền của sản phẩm vào tổng đơn hàng.
 			tongTien = tongTien.add(thanhTien);
 
-			// Trừ số lượng sản phẩm từ các bản ghi tồn kho đã khóa.
-			truTonKho(danhSachTonKho, item.getSoLuong());
+			// Trừ tồn kho và ghi nhận phân bổ từ từng kho.
+			List<PhanBoTonKho> danhSachPhanBo = truTonKho(danhSachTonKho, item.getSoLuong());
+
+			// Lưu tạm phân bổ theo mã phiên bản.
+			bangPhanBoTonKho.put(item.getMaPB(), danhSachPhanBo);
 		}
 
 		if (tongTien.compareTo(BigDecimal.ZERO) <= 0) {
@@ -161,8 +172,32 @@ public class DonHangService {
 			// Lấy phiên bản sản phẩm.
 			PhienBan phienBan = layPhienBan(item.getMaPB());
 
-			// Lưu chi tiết đơn hàng vào MySQL.
-			luuChiTietDonHang(donHang, phienBan, item.getSoLuong(), donGia);
+			// Lưu và lấy chi tiết đơn hàng vừa tạo.
+			ChiTietDonHang chiTiet = luuChiTietDonHang(donHang, phienBan, item.getSoLuong(), donGia);
+
+			// Lấy danh sách phân bổ của phiên bản sản phẩm.
+			List<PhanBoTonKho> danhSachPhanBo = bangPhanBoTonKho.get(item.getMaPB());
+
+			// Kiểm tra dữ liệu phân bổ tồn kho.
+			if (danhSachPhanBo == null || danhSachPhanBo.isEmpty()) {
+
+				throw new IllegalStateException("Không tìm thấy phân bổ tồn kho của phiên bản: " + item.getMaPB());
+			}
+
+			// Kiểm tra tổng số lượng đã phân bổ.
+			int tongSoLuongPhanBo = danhSachPhanBo.stream().mapToInt(PhanBoTonKho::getSoLuong).sum();
+
+			if (tongSoLuongPhanBo != item.getSoLuong()) {
+				throw new IllegalStateException("Số lượng phân bổ tồn kho không hợp lệ");
+			}
+
+			// Liên kết phân bổ với chi tiết đơn hàng.
+			for (PhanBoTonKho phanBo : danhSachPhanBo) {
+				phanBo.setChiTietDonHang(chiTiet);
+			}
+
+			// Lưu toàn bộ phân bổ vào MySQL.
+			phanBoTonKhoRepository.saveAll(danhSachPhanBo);
 		}
 
 		// Lưu thông tin thanh toán COD cho đơn hàng.
@@ -349,16 +384,18 @@ public class DonHangService {
 	}
 
 	/**
-	 * Trừ tồn kho từ các bản ghi đã được khóa. Phân bổ số lượng cần trừ lần lượt
-	 * theo từng kho.
+	 * Trừ tồn kho và ghi nhận số lượng đã trừ từ từng bản ghi tồn kho.
 	 *
 	 * Chỉ gọi trong transaction đặt hàng.
 	 */
-	private void truTonKho(List<TonKho> danhSachTonKho, Integer soLuongDat) {
+	private List<PhanBoTonKho> truTonKho(List<TonKho> danhSachTonKho, Integer soLuongDat) {
 
 		if (danhSachTonKho == null || soLuongDat == null || soLuongDat <= 0) {
+
 			throw new IllegalArgumentException("Thông tin trừ tồn kho không hợp lệ");
 		}
+
+		List<PhanBoTonKho> danhSachPhanBo = new ArrayList<>();
 
 		int soLuongConPhaiTru = soLuongDat;
 
@@ -372,9 +409,23 @@ public class DonHangService {
 
 			int soLuongTru = Math.min(soLuongHienTai, soLuongConPhaiTru);
 
+			// Bỏ qua kho không còn sản phẩm.
+			if (soLuongTru <= 0) {
+				continue;
+			}
+
+			// Cập nhật số lượng tồn kho.
 			tonKho.setSoLuongTon(soLuongHienTai - soLuongTru);
 
 			tonKhoRepository.save(tonKho);
+
+			// Ghi nhận thông tin phân bổ.
+			PhanBoTonKho phanBo = new PhanBoTonKho();
+
+			phanBo.setTonKho(tonKho);
+			phanBo.setSoLuong(soLuongTru);
+
+			danhSachPhanBo.add(phanBo);
 
 			soLuongConPhaiTru -= soLuongTru;
 		}
@@ -382,6 +433,8 @@ public class DonHangService {
 		if (soLuongConPhaiTru > 0) {
 			throw new IllegalStateException("Không thể trừ đủ số lượng tồn kho");
 		}
+
+		return danhSachPhanBo;
 	}
 
 	/**
@@ -423,10 +476,10 @@ public class DonHangService {
 	}
 
 	/**
-	 * Lưu chi tiết sản phẩm thuộc đơn hàng COD. Đơn giá sử dụng giá sau khuyến mãi
-	 * đã tính tại Backend.
+	 * Lưu chi tiết sản phẩm thuộc đơn hàng COD. Trả về chi tiết đơn hàng đã được
+	 * lưu để liên kết với thông tin phân bổ tồn kho.
 	 */
-	private void luuChiTietDonHang(DonHang donHang, PhienBan phienBan, Integer soLuong, BigDecimal donGia) {
+	private ChiTietDonHang luuChiTietDonHang(DonHang donHang, PhienBan phienBan, Integer soLuong, BigDecimal donGia) {
 
 		if (donHang == null || donHang.getMaDH() == null || phienBan == null || soLuong == null || soLuong <= 0
 				|| donGia == null || donGia.compareTo(BigDecimal.ZERO) < 0) {
@@ -436,25 +489,25 @@ public class DonHangService {
 
 		ChiTietDonHang chiTiet = new ChiTietDonHang();
 
-		// Liên kết với đơn hàng đã được lưu.
+		// Liên kết với đơn hàng.
 		chiTiet.setDonHang(donHang);
 
-		// Phiên bản sản phẩm khách hàng đã mua.
+		// Phiên bản sản phẩm.
 		chiTiet.setPhienBan(phienBan);
 
 		// Số lượng mua.
 		chiTiet.setSoLuong(soLuong);
 
-		// Lưu giá sau khuyến mãi tại thời điểm đặt hàng.
+		// Đơn giá tại thời điểm đặt hàng.
 		chiTiet.setDonGia(donGia);
 
-		// Tính thành tiền của sản phẩm.
+		// Tính thành tiền.
 		BigDecimal thanhTien = donGia.multiply(BigDecimal.valueOf(soLuong));
 
 		chiTiet.setThanhTien(thanhTien);
 
-		// Lưu chi tiết đơn hàng vào MySQL.
-		chiTietDonHangRepository.save(chiTiet);
+		// Lưu và trả về chi tiết đơn hàng.
+		return chiTietDonHangRepository.save(chiTiet);
 	}
 
 	/**

@@ -1,0 +1,40 @@
+# Stage 1: Build ReactJS
+FROM node:24-alpine AS build
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+
+RUN npm ci
+
+COPY . .
+
+# Vite build-time configuration
+ARG VITE_AWS_REGION
+ARG VITE_COGNITO_USER_POOL_ID
+ARG VITE_COGNITO_CLIENT_ID
+ARG VITE_COGNITO_DOMAIN
+ARG VITE_COGNITO_REDIRECT_URI
+ARG VITE_COGNITO_LOGOUT_URI
+ARG VITE_API_BASE_URL
+
+ENV VITE_AWS_REGION=${VITE_AWS_REGION}
+ENV VITE_COGNITO_USER_POOL_ID=${VITE_COGNITO_USER_POOL_ID}
+ENV VITE_COGNITO_CLIENT_ID=${VITE_COGNITO_CLIENT_ID}
+ENV VITE_COGNITO_DOMAIN=${VITE_COGNITO_DOMAIN}
+ENV VITE_COGNITO_REDIRECT_URI=${VITE_COGNITO_REDIRECT_URI}
+ENV VITE_COGNITO_LOGOUT_URI=${VITE_COGNITO_LOGOUT_URI}
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+
+RUN npm run build
+
+# Stage 2: Serve ReactJS with Nginx
+FROM nginx:stable-alpine
+
+COPY --from=build /app/dist /usr/share/nginx/html
+
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 80
+
+CMD ["nginx", "-g", "daemon off;"]
