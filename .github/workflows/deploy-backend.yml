@@ -55,7 +55,7 @@ jobs:
           for attempt in 1 2 3; do
             echo "Maven build attempt $attempt"
 
-            if mvn -B -ntp -U clean package -DskipTests; then
+            if mvn -s "$GITHUB_WORKSPACE/.github/maven-settings.xml" -B -ntp -U clean package -DskipTests; then
               exit 0
             fi
 
