@@ -46,12 +46,26 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
-          cache-dependency-path: backend/pom.xml
+
 
       # Bước 3: Build Spring Boot bằng Maven
       - name: Build Backend
-        run: mvn -B -ntp clean package -DskipTests
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Maven build attempt $attempt"
+
+            if mvn -B -ntp -U clean package -DskipTests; then
+              exit 0
+            fi
+
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+
+          exit 1
+
 
       # Bước 4: Kiểm tra file JAR
       - name: Verify JAR file
