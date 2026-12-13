@@ -73,6 +73,7 @@ jobs:
 
       # Kiểm tra thông tin OIDC thực tế
       - name: Debug OIDC claims
+        if: ${{ github.ref == 'refs/heads/master' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true)) }}
         uses: actions/github-script@v8
         with:
           script: |
@@ -86,6 +87,7 @@ jobs:
 
       # Bước 5: Xác thực AWS bằng GitHub OIDC
       - name: Configure AWS credentials
+        if: ${{ github.ref == 'refs/heads/master' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true)) }}
         uses: aws-actions/configure-aws-credentials@v6.3.0
         with:
           role-to-assume: arn:aws:iam::560428233629:role/techvina-github-actions-backend-role
@@ -93,10 +95,12 @@ jobs:
 
       # Bước 6: Kiểm tra xác thực AWS
       - name: Verify AWS identity
+        if: ${{ github.ref == 'refs/heads/master' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true)) }}
         run: aws sts get-caller-identity
 
       # Bước 7: Upload file JAR lên Amazon S3
       - name: Upload Backend JAR to S3
+        if: ${{ github.ref == 'refs/heads/master' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true)) }}
         run: |
           aws s3 cp target/backend-0.0.1-SNAPSHOT.jar \
             "s3://techvina-backend-artifacts-2026/releases/backend-${GITHUB_SHA}.jar" \
@@ -117,6 +121,7 @@ jobs:
 
       # Upload script trien khai len Amazon S3
       - name: Upload Backend deployment script to S3
+        if: ${{ github.ref == 'refs/heads/master' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true)) }}
         run: |
           aws s3 cp \
             "$GITHUB_WORKSPACE/.github/scripts/deploy-backend.sh" \
@@ -127,6 +132,7 @@ jobs:
 
       # Bước 8: Kiểm tra GitHub Actions gửi lệnh đến EC2
       - name: Verify SSM connection to EC2
+        if: ${{ github.ref == 'refs/heads/master' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true)) }}
         run: |
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids i-0295bc8430e04416f \
@@ -152,6 +158,7 @@ jobs:
 
       # Bước 9: Kiểm tra script triển khai trên EC2 qua SSM
       - name: Verify deployment script on EC2
+        if: ${{ github.ref == 'refs/heads/master' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy == true)) }}
         shell: bash
         run: |
           set -euo pipefail
