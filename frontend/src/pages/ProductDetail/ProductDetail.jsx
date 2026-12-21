@@ -69,7 +69,7 @@ const ProductDetail = () => {
         const data = await getThongSoKyThuat(maSP);
 
         setDanhSachThongSo(data);
-      } catch (err) {
+      } catch {
         setError("Không thể tải thông số kỹ thuật.");
       } finally {
         setLoading(false);
@@ -163,21 +163,11 @@ const ProductDetail = () => {
     }
   }, [maSP]);
 
-  /**
-   * Tự động chọn phiên bản đầu tiên khi tải danh sách phiên bản.
-   */
+  // Giữ đúng màu và giá của phiên bản mà khách vừa mở từ trang chủ.
   useEffect(() => {
-    if (danhSachPhienBan.length > 0) {
-      const maPBHopLe = danhSachPhienBan.some(
-        (phienBan) => phienBan.maPB === selectedMaPB,
-      );
-
-      // Chỉ chọn phiên bản đầu tiên nếu chưa có phiên bản hợp lệ.
-      if (!maPBHopLe) {
-        setSelectedMaPB(danhSachPhienBan[0].maPB);
-      }
-    }
-  }, [danhSachPhienBan, selectedMaPB]);
+    const requested = danhSachPhienBan.find((item) => item.maPB === Number(maPB));
+    setSelectedMaPB(requested?.maPB ?? danhSachPhienBan[0]?.maPB ?? null);
+  }, [danhSachPhienBan, maPB]);
 
   return (
     <div className="product-detail">

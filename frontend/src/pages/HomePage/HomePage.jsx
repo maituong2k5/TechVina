@@ -103,30 +103,34 @@ function Phone({ phone: p, cache }) {
       ) : (
         <FiSmartphone className="tv-empty" />
       )}
-      <strong>{p.name}</strong>
-      <span>{[p.ram, p.rom].filter(Boolean).join(" · ")}</span>
-      <div className="tv-price">
-        {money(p.price)} {sale && <del>{money(p.original)}</del>}
+      <div className="tv-card-info">
+        <strong>{p.name}</strong>
+        <span>{[p.ram, p.rom].filter(Boolean).join(" · ")}</span>
+        <div className="tv-price">
+          {money(p.price)} {sale && <del>{money(p.original)}</del>}
+        </div>
+        {(!p.stock || !specs?.rating?.soLuotDanhGia) && (
+          <div>
+            {p.brand} · {p.stock > 0 ? "Còn hàng" : "Hết hàng"}
+          </div>
+        )}
+        {specs?.rating?.soLuotDanhGia > 0 && (
+          <div className="tv-stars">
+            <span>★</span> {Number(specs.rating.diemTrungBinh).toFixed(1)} (
+            {specs.rating.soLuotDanhGia} đánh giá)
+          </div>
+        )}
+        {specs?.screen && (
+          <div className="tv-spec">
+            <FiSmartphone /> {specs.screen}
+          </div>
+        )}
+        {specs?.chip && (
+          <div className="tv-spec">
+            <FiCpu /> {specs.chip}
+          </div>
+        )}
       </div>
-      <div>
-        {p.brand} · {p.stock > 0 ? "Còn hàng" : "Hết hàng"}
-      </div>
-      {specs?.rating?.soLuotDanhGia > 0 && (
-        <div className="tv-stars">
-          <span>★</span> {Number(specs.rating.diemTrungBinh).toFixed(1)} (
-          {specs.rating.soLuotDanhGia} đánh giá)
-        </div>
-      )}
-      {specs?.screen && (
-        <div className="tv-spec">
-          <FiSmartphone /> {specs.screen}
-        </div>
-      )}
-      {specs?.chip && (
-        <div className="tv-spec">
-          <FiCpu /> {specs.chip}
-        </div>
-      )}
     </Link>
   );
 }
@@ -237,12 +241,20 @@ export default function HomePage() {
     return () => clearTimeout(id);
   }, [sale]);
   const deals = sale?.phones ?? all.filter((p) => p.price < p.original);
+  const otherPhones = all.filter(
+    (phone) => !best.some((item) => item.id === phone.id),
+  );
+  const showMore =
+    !recent.length &&
+    best.length > 0 &&
+    best.length < 5 &&
+    otherPhones.length > 0;
   const list = (title, phones) => show([null, title, phones]);
   const search = (title, filters = {}) => show(["catalog", title, filters]);
   const brandFilter = (hang) => search(hang, { hang });
   const grid = (phones) =>
     phones.length ? (
-      <div className="tv-grid">
+      <div className="tv-grid" data-count={phones.length}>
         {phones.map((p) => (
           <Phone cache={cache} phone={p} key={p.url} />
         ))}
@@ -317,9 +329,11 @@ export default function HomePage() {
               {b}
             </button>
           ))}
-          <a href="#sale">
-            <FiTag /> Ưu đãi
-          </a>
+          {deals.length > 0 && (
+            <a href="#sale">
+              <FiTag /> Ưu đãi
+            </a>
+          )}
         </nav>
       </header>
       <div className="tv-wrap tv-intro">
@@ -341,7 +355,7 @@ export default function HomePage() {
                 </Link>
               ) : (
                 <button onClick={() => search("Tất cả điện thoại")}>
-                  Khám phá ngay <FiArrowRight />
+                  Xem tất cả điện thoại <FiArrowRight />
                 </button>
               )}
               {flagship && (
@@ -388,29 +402,27 @@ export default function HomePage() {
           </div>
         )}
       </div>
-      <section id="sale">
-        <div className="tv-wrap">
-          <div className="tv-sale">
-            <FiZap />
-            <h2>{sale ? "Flash sale" : "Ưu đãi"}</h2>
-            {sale && <Countdown key={sale.end} end={sale.end} />}
-            <button
-              onClick={() =>
-                sale
-                  ? show(["flash", "Flash sale", deals])
-                  : list("Ưu đãi", deals)
-              }
-            >
-              Xem tất cả ưu đãi <FiArrowRight />
-            </button>
+      {deals.length > 0 && (
+        <section id="sale">
+          <div className="tv-wrap">
+            <div className="tv-sale">
+              <FiZap />
+              <h2>{sale ? "Flash sale" : "Ưu đãi"}</h2>
+              {sale && <Countdown key={sale.end} end={sale.end} />}
+              <button
+                onClick={() =>
+                  sale
+                    ? show(["flash", "Flash sale", deals])
+                    : list("Ưu đãi", deals)
+                }
+              >
+                Xem tất cả ưu đãi <FiArrowRight />
+              </button>
+            </div>
+            {grid(deals.slice(0, 5))}
           </div>
-          {deals.length ? (
-            grid(deals.slice(0, 5))
-          ) : all.length ? (
-            <p>Hiện chưa có điện thoại giảm giá.</p>
-          ) : null}
-        </div>
-      </section>
+        </section>
+      )}
       {[
         [
           "featured",
@@ -420,12 +432,19 @@ export default function HomePage() {
             : "Khám phá điện thoại tại TechVina.",
           best.length ? best : all,
         ],
-        [
-          "new",
-          "Điện thoại mới",
-          "Những mẫu mới nhất vừa lên kệ tại TechVina.",
-          recent,
-        ],
+        showMore
+          ? [
+              "more",
+              "Khám phá thêm",
+              "Các mẫu điện thoại khác tại TechVina.",
+              otherPhones,
+            ]
+          : [
+              "new",
+              "Điện thoại mới",
+              "Những mẫu mới nhất vừa lên kệ tại TechVina.",
+              recent,
+            ],
       ].map(([id, title, sub, phones]) =>
         id === "new" && !phones.length ? null : (
           <section
@@ -438,7 +457,9 @@ export default function HomePage() {
                 title={title}
                 sub={sub}
                 action={() =>
-                  phones === all ? search(title) : list(title, phones)
+                  phones === all || id === "more"
+                    ? search("Tất cả điện thoại")
+                    : list(title, phones)
                 }
               />
               {grid(phones.slice(0, 5))}
@@ -524,7 +545,7 @@ export default function HomePage() {
             </button>
             {best.length > 0 && <a href="#featured">Điện thoại bán chạy</a>}
             {recent.length > 0 && <a href="#new">Điện thoại mới</a>}
-            <a href="#sale">Ưu đãi</a>
+            {deals.length > 0 && <a href="#sale">Ưu đãi</a>}
           </div>
           <div>
             <strong>Hỗ trợ khách hàng</strong>
