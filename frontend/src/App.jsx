@@ -1,13 +1,14 @@
-import "./App.css";
-import { Outlet } from "react-router-dom";
+﻿import "./App.css";
+import { Outlet, useMatch } from "react-router-dom";
 import Header from "./features/header/Header";
 import { CartProvider } from "./context/CartContext";
 
 const App = () => {
+  const home = useMatch("/");
   return (
     <>
       <CartProvider>
-        <Header />
+        {!home && <Header />}
         <main>
           <Outlet />
         </main>

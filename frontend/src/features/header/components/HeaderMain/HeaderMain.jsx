@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+﻿import { Link } from "react-router-dom";
 import { Container, Dropdown } from "react-bootstrap";
 
 // Context quản lý giỏ hàng và tài khoản TechVina.
@@ -21,8 +21,9 @@ import {
 } from "react-icons/fa";
 
 import "./HeaderMain.scss";
+import { FiUser, FiShoppingBag } from "react-icons/fi";
 
-const HeaderMain = () => {
+export function CustomerActions({ home = false }) {
   // Lấy số lượng sản phẩm trong giỏ hàng.
   const { cartCount } = useCart();
 
@@ -108,6 +109,101 @@ const HeaderMain = () => {
   };
 
   return (
+    <>
+      {/* Kiểm tra trạng thái đăng nhập Cognito */}
+      {isAuthenticated && user ? (
+        // Hiển thị menu khi người dùng đã đăng nhập.
+        <Dropdown align="end">
+          {/* Nút mở menu tài khoản */}
+          <Dropdown.Toggle
+            as="button"
+            type="button"
+            className="header-main__action"
+            style={{
+              background: "transparent",
+              border: "none",
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              cursor: "pointer",
+            }}
+          >
+            {home ? <FiUser /> : <FaUser />}
+            <span>{user.hoTen}</span>
+          </Dropdown.Toggle>
+
+          {/* Nội dung menu tài khoản */}
+          <Dropdown.Menu>
+            {/* Email tài khoản Cognito */}
+            <Dropdown.Header>
+              <strong>{user.email}</strong>
+            </Dropdown.Header>
+
+            {/* Vai trò của tài khoản */}
+            <Dropdown.ItemText>
+              Vai trò: <strong>{user.vaiTro || "Chưa có nhóm"}</strong>
+            </Dropdown.ItemText>
+
+            <Dropdown.Divider />
+
+            {/* Chuyển đến trang tài khoản */}
+            <Dropdown.Item as={Link} to="/account">
+              Trang cá nhân
+            </Dropdown.Item>
+
+            {/* Chỉ khách hàng mới có quyền xem đơn hàng cá nhân. */}
+            {user.vaiTro === "CUSTOMER" && (
+              <Dropdown.Item as={Link} to="/my-orders">
+                Đơn hàng của tôi
+              </Dropdown.Item>
+            )}
+
+            {/* Kiểm tra liên kết Cognito với MySQL. */}
+            <Dropdown.Item
+              as="button"
+              onClick={testAccountLink}
+            ></Dropdown.Item>
+            <Dropdown.Divider />
+
+            {/* Đăng xuất Amazon Cognito */}
+            <Dropdown.Item
+              as="button"
+              onClick={handleLogout}
+              className="text-danger"
+            >
+              <FaSignOutAlt style={{ marginRight: "8px" }} />
+              Đăng xuất
+            </Dropdown.Item>
+          </Dropdown.Menu>
+        </Dropdown>
+      ) : (
+        // Chưa đăng nhập: hiển thị nút tài khoản.
+        <Link to="/login" className="header-main__action">
+          {home ? <FiUser /> : <FaUser />}
+          <span>Tài khoản</span>
+        </Link>
+      )}
+
+      {/* Giỏ hàng */}
+      <Link to="/cart" className="header-main__action">
+        <span className="header-main__cart-icon">
+          {home ? <FiShoppingBag /> : <FaShoppingCart />}
+
+          {/* Chỉ hiển thị số lượng khi có sản phẩm */}
+          {(home || cartCount > 0) && (
+            <span className="header-main__cart-count">
+              {cartCount > 99 ? "99+" : cartCount}
+            </span>
+          )}
+        </span>
+
+        <span>Giỏ hàng</span>
+      </Link>
+    </>
+  );
+}
+const HeaderMain = () => {
+  return (
     <div className="header-main">
       <Container>
         <div className="header-main__content">
@@ -144,95 +240,7 @@ const HeaderMain = () => {
               <FaChevronDown className="ic-down" />
             </button>
 
-            {/* Kiểm tra trạng thái đăng nhập Cognito */}
-            {isAuthenticated && user ? (
-              // Hiển thị menu khi người dùng đã đăng nhập.
-              <Dropdown align="end">
-                {/* Nút mở menu tài khoản */}
-                <Dropdown.Toggle
-                  as="button"
-                  type="button"
-                  className="header-main__action"
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px",
-                    cursor: "pointer",
-                  }}
-                >
-                  <FaUser />
-                  <span>{user.hoTen}</span>
-                </Dropdown.Toggle>
-
-                {/* Nội dung menu tài khoản */}
-                <Dropdown.Menu>
-                  {/* Email tài khoản Cognito */}
-                  <Dropdown.Header>
-                    <strong>{user.email}</strong>
-                  </Dropdown.Header>
-
-                  {/* Vai trò của tài khoản */}
-                  <Dropdown.ItemText>
-                    Vai trò: <strong>{user.vaiTro || "Chưa có nhóm"}</strong>
-                  </Dropdown.ItemText>
-
-                  <Dropdown.Divider />
-
-                  {/* Chuyển đến trang tài khoản */}
-                  <Dropdown.Item as={Link} to="/account">
-                    Trang cá nhân
-                  </Dropdown.Item>
-
-                  {/* Chỉ khách hàng mới có quyền xem đơn hàng cá nhân. */}
-                  {user.vaiTro === "CUSTOMER" && (
-                    <Dropdown.Item as={Link} to="/my-orders">
-                      Đơn hàng của tôi
-                    </Dropdown.Item>
-                  )}
-
-                  {/* Kiểm tra liên kết Cognito với MySQL. */}
-                  <Dropdown.Item
-                    as="button"
-                    onClick={testAccountLink}
-                  ></Dropdown.Item>
-                  <Dropdown.Divider />
-
-                  {/* Đăng xuất Amazon Cognito */}
-                  <Dropdown.Item
-                    as="button"
-                    onClick={handleLogout}
-                    className="text-danger"
-                  >
-                    <FaSignOutAlt style={{ marginRight: "8px" }} />
-                    Đăng xuất
-                  </Dropdown.Item>
-                </Dropdown.Menu>
-              </Dropdown>
-            ) : (
-              // Chưa đăng nhập: hiển thị nút tài khoản.
-              <Link to="/login" className="header-main__action">
-                <FaUser />
-                <span>Tài khoản</span>
-              </Link>
-            )}
-
-            {/* Giỏ hàng */}
-            <Link to="/cart" className="header-main__action">
-              <span className="header-main__cart-icon">
-                <FaShoppingCart />
-
-                {/* Chỉ hiển thị số lượng khi có sản phẩm */}
-                {cartCount > 0 && (
-                  <span className="header-main__cart-count">
-                    {cartCount > 99 ? "99+" : cartCount}
-                  </span>
-                )}
-              </span>
-
-              <span>Giỏ hàng</span>
-            </Link>
+            <CustomerActions />
           </div>
         </div>
       </Container>

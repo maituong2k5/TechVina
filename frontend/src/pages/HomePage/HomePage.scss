@@ -1,3 +1,786 @@
-.home-page {
-  margin-top: 12px;
+﻿@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap");
+$navy: #102544;
+$ink: #162c53;
+$blue: #1469da;
+$line: 1px solid #dde7f6;
+$art: url("/images/home-art.png");
+.tv {
+  font:
+    400 13px/1.55 "Be Vietnam Pro",
+    Arial,
+    sans-serif;
+  color: #556a8b;
+  background: #f5f7fa;
+  button:not(.btn-close, .dropdown-item) {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    text-align: inherit;
+  }
+  a,
+  button {
+    transition:
+      color 0.15s,
+      border-color 0.15s;
+  }
+  a:hover,
+  button:not(.btn-close):hover {
+    color: $blue;
+  }
+  strong,
+  h1,
+  h2 {
+    display: block;
+    font-weight: 700;
+    color: $ink;
+    margin: 0;
+  }
+  h2 {
+    font-size: 22px;
+    line-height: 32px;
+  }
+  svg {
+    font-size: 16px;
+    vertical-align: -0.18em;
+  }
+  small {
+    display: block;
+    letter-spacing: 1px;
+    font-size: 11px;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+  .tv-wrap {
+    width: min(1200px, 94%);
+    margin: auto;
+  }
+  header,
+  .tv-white {
+    background: white;
+  }
+  header {
+    border-bottom: $line;
+    color: $ink;
+    font-weight: 600;
+  }
+  .tv-strip {
+    background: $navy;
+    color: #e1edff;
+    font-size: 12px;
+    font-weight: 500;
+    > div {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 30px;
+    }
+    svg {
+      margin-right: 6px;
+    }
+  }
+  .tv-logo {
+    display: flex;
+    align-items: center;
+    font-size: 27px;
+    letter-spacing: -1px;
+    font-weight: 800;
+    color: $navy;
+    line-height: 32px;
+    span {
+      color: $blue;
+    }
+    i {
+      background: $blue;
+      border-radius: 4px;
+      width: 32px;
+      text-align: center;
+      font: italic 20px/32px Arial;
+      color: white;
+      margin-right: 10px;
+    }
+  }
+  .tv-main,
+  nav,
+  form,
+  .header-main__action,
+  .tv-cta,
+  .tv-heading,
+  .tv-sale,
+  .tv-brands,
+  .tv-benefits {
+    display: flex;
+    align-items: center;
+  }
+  .tv-main {
+    gap: 32px;
+    min-height: 68px;
+    form {
+      background: #f5f7fa;
+      border: $line;
+      border-radius: 4px;
+      flex: 1;
+      overflow: hidden;
+      padding-left: 16px;
+      height: 44px;
+      color: #536989;
+      min-width: 0;
+      input {
+        border: 0;
+        background: transparent;
+        flex: 1;
+        min-width: 0;
+        padding: 10px;
+        font-weight: 400;
+      }
+      button {
+        height: 100%;
+        padding: 0 13px;
+        background: $blue;
+        color: white;
+      }
+    }
+    .header-main__action {
+      gap: 9px;
+      color: $ink;
+      font-weight: 600;
+      white-space: nowrap;
+      svg {
+        font-size: 20px;
+      }
+      > span:last-child {
+        max-width: 130px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+    .header-main__cart-icon {
+      display: contents;
+    }
+    .header-main__cart-count {
+      order: 3;
+      background: #eaf2ff;
+      color: $blue;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 10px;
+    }
+  }
+  nav {
+    height: 42px;
+    justify-content: space-between;
+    overflow: auto;
+    gap: 24px;
+    white-space: nowrap;
+    button:first-child {
+      color: $blue;
+      background: #eaf2ff;
+      border: 1px solid #d7e6ff;
+      border-radius: 4px;
+      padding: 5px 10px;
+    }
+    a {
+      color: $blue;
+    }
+  }
+  .tv-intro {
+    padding: 18px 0;
+  }
+  .tv-banner {
+    display: grid;
+    grid-template-columns: 42% 58%;
+    border-radius: 4px;
+    overflow: hidden;
+    background: $navy;
+    color: #d8e6fc;
+    font-size: 14px;
+    line-height: 23px;
+    > div:first-child {
+      padding: 40px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 338px;
+    }
+    small {
+      color: #a7cdfb;
+      line-height: 18px;
+    }
+    h1 {
+      color: white;
+      font-size: 50px;
+      line-height: 1.08;
+      letter-spacing: -2px;
+      margin: 10px 0 15px;
+    }
+  }
+  .tv-cta {
+    gap: 16px;
+    margin-top: 12px;
+    font-size: 11px;
+    line-height: 18px;
+    button,
+    a {
+      padding: 13px 14px;
+      background: $blue;
+      color: white;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    svg {
+      margin-left: 6px;
+    }
+    strong {
+      color: white;
+      font-size: 17px;
+    }
+  }
+  .tv-photo {
+    background: #f3e6db;
+    position: relative;
+    overflow: hidden;
+    div {
+      position: absolute;
+      width: min(100%, 400px);
+      aspect-ratio: 400/338;
+      top: 50%;
+      left: 54%;
+      transform: translate(-50%, -50%);
+      background: $art 76.92308% 6.3753%/360% auto no-repeat;
+    }
+    span {
+      position: absolute;
+      bottom: 15px;
+      left: 26px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #623c26;
+    }
+    small {
+      color: #804a30;
+    }
+  }
+  .tv-benefits,
+  .tv-brands {
+    background: white;
+    border: $line;
+  }
+  .tv-benefits {
+    margin: 12px 0 15px;
+    min-height: 62px;
+    font-size: 11px;
+    > div {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex: 1;
+      padding: 0 24px;
+    }
+    > div + div {
+      border-left: $line;
+    }
+    svg {
+      font-size: 20px;
+      color: $blue;
+    }
+    strong {
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+  }
+  .tv-brands {
+    min-height: 54px;
+    font-size: 18px;
+    padding: 0 16px;
+    gap: 18px;
+    white-space: nowrap;
+    overflow: auto;
+    button {
+      flex: 1;
+      text-align: center;
+      font-size: 19px;
+      font-weight: 800;
+      color: $ink;
+    }
+    button[data-brand="apple"] {
+      color: #101929;
+      font-weight: 600;
+    }
+    button[data-brand="samsung"] {
+      color: #1329b7;
+      text-transform: uppercase;
+    }
+    button[data-brand="xiaomi"] {
+      color: #b34100;
+    }
+    button[data-brand="oppo"] {
+      color: #00784c;
+      text-transform: lowercase;
+    }
+    button[data-brand="vivo"] {
+      color: #235aff;
+    }
+  }
+  > section {
+    padding: 22px 0;
+  }
+  #sale,
+  .tv-budget {
+    background: #ebf2fa;
+  }
+  #sale {
+    padding: 20px 0 23px;
+  }
+  .tv-heading,
+  .tv-sale {
+    justify-content: space-between;
+    margin-bottom: 12px;
+    gap: 12px;
+    button {
+      border: $line;
+      border-radius: 4px;
+      color: $blue;
+      padding: 8px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    svg {
+      margin-left: 5px;
+    }
+  }
+  .tv-sale {
+    background: $navy;
+    color: white;
+    min-height: 52px;
+    padding: 8px 14px;
+    justify-content: flex-start;
+    h2 {
+      color: white;
+    }
+    > svg {
+      color: #ffda77;
+      fill: currentColor;
+      font-size: 20px;
+    }
+    button {
+      margin-left: auto;
+      color: white;
+      border-color: #506786;
+    }
+  }
+
+  .tv-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .tv-grid .tv-card {
+    .tv-spec {
+      margin-top: 3px;
+      overflow-wrap: anywhere;
+      svg {
+        font-size: 13px;
+        margin-right: 3px;
+      }
+    }
+
+    position: relative;
+    display: block;
+    background: white;
+    border: $line;
+    border-radius: 4px;
+    padding: 35px 12px 10px;
+    font-size: 11px;
+    line-height: 18px;
+    min-width: 0;
+    text-align: left;
+    &:hover {
+      border-color: #82b1ef;
+      box-shadow: 0 4px 12px #1025440d;
+    }
+    small {
+      position: absolute;
+      left: 12px;
+      top: 12px;
+      background: #ffebe8;
+      color: #bc2115;
+      border-radius: 4px;
+      padding: 2px 6px;
+      letter-spacing: 0;
+    }
+    img,
+    .tv-empty {
+      display: block;
+      width: 100%;
+      aspect-ratio: 200/152;
+      object-fit: contain;
+      height: auto;
+      margin-bottom: 7px;
+    }
+
+    strong {
+      font-size: 14px;
+      line-height: 20px;
+    }
+    > span {
+      font-size: 12px;
+    }
+    svg {
+      font-size: 12px;
+      margin-right: 3px;
+    }
+    .tv-price {
+      font-size: clamp(15px, 1.32vw, 19px);
+      color: #ec2715;
+      font-weight: 700;
+      letter-spacing: -0.7px;
+      margin: 8px 0;
+      line-height: 24px;
+      del {
+        font-size: 10px;
+        color: #687c9c;
+        font-weight: 400;
+        letter-spacing: 0;
+        white-space: nowrap;
+      }
+    }
+  }
+  .tv-budget .tv-grid {
+    margin-top: 12px;
+    button {
+      background: white;
+      border: $line;
+      border-radius: 4px;
+      padding: 11px 13px;
+      color: $ink;
+      font-size: 16px;
+      font-weight: 700;
+      small,
+      svg {
+        color: $blue;
+      }
+      small {
+        margin-bottom: 4px;
+        font-size: 10px;
+      }
+      svg {
+        float: right;
+        margin-top: 13px;
+      }
+    }
+  }
+  .tv-news {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 20px;
+    font-size: 12px;
+    button {
+      display: flex;
+      border: $line;
+      border-radius: 4px;
+      overflow: hidden;
+      align-items: center;
+      div {
+        flex: none;
+        width: 29%;
+        aspect-ratio: 170/111;
+        background: $art 57.4% 84.31%/847.059% auto no-repeat;
+      }
+      span {
+        padding: 9px 14px;
+      }
+      small {
+        color: $blue;
+        font-size: 10px;
+      }
+      strong {
+        font-size: 15px;
+        margin: 4px 0;
+      }
+    }
+    button:first-child {
+      grid-row: span 2;
+      display: block;
+      align-content: start;
+      div {
+        width: 100%;
+        aspect-ratio: 586/145;
+        background-size: 245.734% auto;
+        background-position: 14.169% 85.374%;
+      }
+    }
+    button:last-child div {
+      background-position: 57.4% 88.975%;
+    }
+  }
+  footer {
+    margin-top: 40px;
+    background: $navy;
+    color: #c0d0e6;
+    padding: 29px 0 16px;
+    .tv-wrap {
+      display: grid;
+      grid-template-columns: 1.16fr 1fr 1fr 1fr;
+      gap: 16px 48px;
+    }
+    strong,
+    .tv-logo {
+      color: white;
+    }
+    .tv-logo {
+      margin-bottom: 12px;
+      span {
+        color: #9cc7fd;
+      }
+    }
+    a,
+    button {
+      display: block;
+      margin-top: 8px;
+    }
+    a:hover,
+    button:hover {
+      color: white;
+    }
+    aside {
+      grid-column: 1/-1;
+      border-top: 1px solid #344762;
+      padding-top: 16px;
+      font-size: 12px;
+      span {
+        float: right;
+      }
+    }
+  }
+  @media (max-width: 1150px) {
+    .tv-grid {
+      gap: 12px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .tv-banner > div:first-child {
+      padding: 24px;
+    }
+    .tv-benefits > div {
+      padding: 0 10px;
+    }
+    .tv-photo span {
+      left: 10px;
+      bottom: 5px;
+      background: #f3e6dbee;
+      padding: 3px;
+    }
+    .tv-main {
+      gap: 16px;
+    }
+  }
+  @media (max-width: 900px) {
+    .tv-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .tv-main {
+      flex-wrap: wrap;
+      padding: 12px 0;
+      form {
+        order: 4;
+        flex-basis: 100%;
+      }
+      .tv-logo {
+        margin-right: auto;
+      }
+    }
+    .tv-banner {
+      grid-template-columns: 48% 52%;
+      h1 {
+        font-size: 40px;
+      }
+    }
+    .tv-benefits {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding: 12px 0;
+    }
+    .tv-news {
+      grid-template-columns: 1fr;
+    }
+    footer .tv-wrap {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (max-width: 680px) {
+    .tv-strip button {
+      display: none;
+    }
+    .tv-strip {
+      font-size: 10px;
+    }
+    .tv-main {
+      gap: 10px;
+      font-size: 11px;
+      .header-main__action {
+        gap: 4px;
+        > span:last-child {
+          max-width: 64px;
+        }
+      }
+    }
+    .tv-logo {
+      font-size: 20px;
+      i {
+        width: 25px;
+        line-height: 25px;
+        margin-right: 5px;
+      }
+    }
+    .tv-banner {
+      display: flex;
+      flex-direction: column;
+      > div:first-child {
+        min-height: 0;
+        padding: 20px;
+      }
+      h1 {
+        font-size: 36px;
+      }
+    }
+    .tv-photo {
+      height: clamp(225px, 71vw, 320px);
+      div {
+        width: min(84%, 376px);
+        left: 56%;
+      }
+      small {
+        font-size: 8px;
+      }
+      span {
+        font-size: 10px;
+      }
+    }
+    .tv-benefits {
+      font-size: 10px;
+      strong {
+        font-size: 11px;
+      }
+      > div {
+        gap: 6px;
+      }
+      svg {
+        flex: none;
+        font-size: 15px;
+      }
+    }
+    .tv-brands {
+      font-size: 14px;
+      button {
+        font-size: 15px;
+      }
+    }
+    .tv-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .tv-grid .tv-card {
+      padding: 32px 8px 10px;
+      font-size: 10px;
+      strong {
+        font-size: 12px;
+      }
+
+      .tv-price del {
+        display: block;
+        line-height: 15px;
+      }
+    }
+    .tv-budget .tv-grid button {
+      padding: 8px;
+      font-size: 12px;
+    }
+    h2 {
+      font-size: 18px;
+      line-height: 25px;
+    }
+    .tv-sale {
+      gap: 6px;
+      padding: 8px;
+      flex-wrap: wrap;
+      > svg {
+        display: none;
+      }
+      button {
+        font-size: 10px;
+        padding: 5px;
+        svg {
+          display: none;
+        }
+      }
+    }
+
+    .tv-heading {
+      font-size: 11px;
+      button {
+        font-size: 10px;
+        padding: 6px;
+        white-space: normal;
+        flex-shrink: 0;
+        max-width: 100px;
+      }
+    }
+    footer .tv-wrap {
+      gap: 20px;
+      font-size: 11px;
+    }
+  }
+}
+.tv {
+  .tv-stars {
+    font-size: 12px;
+    margin: 5px 0;
+    span {
+      color: #f89d00;
+      font-size: 15px;
+    }
+  }
+  .tv-clock {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: white;
+    font-size: 12px;
+    margin-left: 12px;
+    b {
+      position: relative;
+      padding: 4px 5px;
+      color: $navy;
+      background: white;
+      border-radius: 4px;
+      min-width: 27px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    b + b:before {
+      content: ":";
+      position: absolute;
+      left: -6px;
+      color: white;
+    }
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  @media (max-width: 680px) {
+    .tv-clock {
+      margin: 0;
+      span {
+        display: none;
+      }
+      b {
+        padding: 3px;
+        min-width: 21px;
+      }
+    }
+  }
 }
