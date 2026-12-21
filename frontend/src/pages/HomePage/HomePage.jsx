@@ -17,6 +17,7 @@ import { CustomerActions } from "../../features/header/components/HeaderMain/Hea
 import service from "../../services/productService";
 import { getThongSoKyThuat } from "../../services/technicalSpecificationsService";
 import { cardSpecs, budgets, money, fromApi } from "./catalog";
+import { SearchResults, Countdown, saleDeadline } from "./HomeCatalog";
 import "./HomePage.scss";
 
 const benefits = [
@@ -66,12 +67,12 @@ function Phone({ phone: p, cache }) {
         if (!cache.has(p.id)) {
           cache.set(
             p.id,
-            getThongSoKyThuat(p.id)
-              .then(cardSpecs)
-              .catch(() => {
-                cache.delete(p.id);
-                return null;
-              }),
+            Promise.all([
+              getThongSoKyThuat(p.id)
+                .then(cardSpecs)
+                .catch(() => ({})),
+              service.rating(p.id).catch(() => null),
+            ]).then(([details, rating]) => ({ ...details, rating })),
           );
         }
         cache.get(p.id).then((data) => {
@@ -110,6 +111,12 @@ function Phone({ phone: p, cache }) {
       <div>
         {p.brand} · {p.stock > 0 ? "Còn hàng" : "Hết hàng"}
       </div>
+      {specs?.rating?.soLuotDanhGia > 0 && (
+        <div className="tv-stars">
+          <span>★</span> {Number(specs.rating.diemTrungBinh).toFixed(1)} (
+          {specs.rating.soLuotDanhGia} đánh giá)
+        </div>
+      )}
       {specs?.screen && (
         <div className="tv-spec">
           <FiSmartphone /> {specs.screen}
@@ -143,40 +150,96 @@ export default function HomePage() {
   const [all, setAll] = useState([]);
   const [status, setStatus] = useState("Đang tải sản phẩm…");
   const [dialog, show] = useState(null);
+  const [brands, setBrands] = useState([]);
+  const [best, setBest] = useState([]);
+  const [recent, setRecent] = useState([]);
+  const [sale, setSale] = useState(null);
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer;
+    const load = (request, save) =>
+      request
+        .then((value) => {
+          if (!signal.aborted) save(value);
+        })
+        .catch(() => {});
+    load(service.brands(signal), (rows) =>
+      setBrands(rows.map((b) => b.tenHang)),
+    );
+    load(service.bestsellers(signal), (rows) => setBest(rows.map(fromApi)));
+    load(service.arrivals(signal), (rows) => setRecent(rows.map(fromApi)));
+    const refreshSale = async () => {
+      let next = null;
+      try {
+        const data = await service.flash(signal);
+        const end = saleDeadline(data);
+        if (data.sanPham.length && end)
+          next = { end, phones: data.sanPham.map(fromApi) };
+      } catch {
+        // Các mục khác vẫn dùng được khi API Flash sale chưa sẵn sàng.
+      }
+      if (signal.aborted) return;
+      setSale(next);
+      timer = setTimeout(
+        refreshSale,
+        next
+          ? Math.min(2147483647, Math.max(1000, next.end - Date.now() + 100))
+          : 60000,
+      );
+    };
+    refreshSale();
     service
-      .getSanPhamNoiBat()
+      .catalog({ size: 100 }, signal)
       .then((data) => {
-        if (active) {
+        if (signal.aborted) return;
+        setAll(data.content.map(fromApi));
+        setStatus("Chưa có sản phẩm phù hợp.");
+      })
+      .catch(async () => {
+        if (signal.aborted) return;
+        try {
+          const rows = await service.getSanPhamNoiBat();
+          if (signal.aborted) return;
           setAll(
-            data
-              .filter(
-                (row) => row.tenDanhMuc?.trim().toLowerCase() === "điện thoại",
-              )
+            rows
+              .filter((r) => r.tenDanhMuc?.toLowerCase() === "điện thoại")
               .map(fromApi),
           );
           setStatus("Chưa có sản phẩm phù hợp.");
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setFailed(true);
-          setStatus("Không thể tải sản phẩm.");
+        } catch {
+          if (!signal.aborted) {
+            setFailed(true);
+            setStatus("Không thể tải sản phẩm.");
+          }
         }
       });
     return () => {
-      active = false;
+      controller.abort();
+      clearTimeout(timer);
     };
   }, [attempt]);
-  const brands = [...new Set(all.map((p) => p.brand).filter(Boolean))];
-  const deals = all.filter((p) => p.price < p.original);
-  const list = (title, phones) => show([null, title, phones]);
-  const brandFilter = (b) =>
-    list(
-      b,
-      all.filter((p) => p.brand?.toLowerCase() === b.toLowerCase()),
+  useEffect(() => {
+    if (!sale) return;
+    const id = setTimeout(
+      () => {
+        if (Date.now() < sale.end) return;
+        setSale(null);
+        show((old) => (old?.[0] === "flash" ? null : old));
+        setAll([]);
+        setRecent([]);
+        setBest([]);
+        setStatus("Đang tải sản phẩm…");
+        retry((n) => n + 1);
+      },
+      Math.min(2147483647, Math.max(0, sale.end - Date.now())),
     );
+    return () => clearTimeout(id);
+  }, [sale]);
+  const deals = sale?.phones ?? all.filter((p) => p.price < p.original);
+  const list = (title, phones) => show([null, title, phones]);
+  const search = (title, filters = {}) => show(["catalog", title, filters]);
+  const brandFilter = (hang) => search(hang, { hang });
   const grid = (phones) =>
     phones.length ? (
       <div className="tv-grid">
@@ -229,12 +292,9 @@ export default function HomePage() {
             onSubmit={(e) => {
               e.preventDefault();
               const q = e.target.elements.query.value.trim().toLowerCase();
-              list(
-                q ? "Kết quả cho “" + q + "”" : "Tất cả điện thoại",
-                all.filter((p) =>
-                  [p.brand, p.name, p.rom].join(" ").toLowerCase().includes(q),
-                ),
-              );
+              search(q ? "Kết quả cho “" + q + "”" : "Tất cả điện thoại", {
+                keyword: q,
+              });
             }}
           >
             <FiSearch />
@@ -249,7 +309,7 @@ export default function HomePage() {
           <CustomerActions home />
         </div>
         <nav className="tv-wrap">
-          <button onClick={() => list("Tất cả điện thoại", all)}>
+          <button onClick={() => search("Tất cả điện thoại")}>
             <FiSmartphone /> Tất cả điện thoại
           </button>
           {brands.map((b) => (
@@ -280,7 +340,7 @@ export default function HomePage() {
                   Khám phá ngay <FiArrowRight />
                 </Link>
               ) : (
-                <button onClick={() => list("Điện thoại nổi bật", all)}>
+                <button onClick={() => search("Tất cả điện thoại")}>
                   Khám phá ngay <FiArrowRight />
                 </button>
               )}
@@ -332,8 +392,15 @@ export default function HomePage() {
         <div className="tv-wrap">
           <div className="tv-sale">
             <FiZap />
-            <h2>Ưu đãi</h2>
-            <button onClick={() => list("Ưu đãi", deals)}>
+            <h2>{sale ? "Flash sale" : "Ưu đãi"}</h2>
+            {sale && <Countdown key={sale.end} end={sale.end} />}
+            <button
+              onClick={() =>
+                sale
+                  ? show(["flash", "Flash sale", deals])
+                  : list("Ưu đãi", deals)
+              }
+            >
               Xem tất cả ưu đãi <FiArrowRight />
             </button>
           </div>
@@ -344,16 +411,41 @@ export default function HomePage() {
           ) : null}
         </div>
       </section>
-      <section id="featured" className="tv-white">
-        <div className="tv-wrap">
-          <Heading
-            title="Điện thoại nổi bật"
-            sub="Khám phá điện thoại tại TechVina."
-            action={() => list("Điện thoại nổi bật", all)}
-          />
-          {grid(all.slice(0, 5))}
-        </div>
-      </section>
+      {[
+        [
+          "featured",
+          best.length ? "Điện thoại bán chạy" : "Tất cả điện thoại",
+          best.length
+            ? "Những mẫu điện thoại được chọn mua nhiều tại TechVina."
+            : "Khám phá điện thoại tại TechVina.",
+          best.length ? best : all,
+        ],
+        [
+          "new",
+          "Điện thoại mới",
+          "Những mẫu mới nhất vừa lên kệ tại TechVina.",
+          recent,
+        ],
+      ].map(([id, title, sub, phones]) =>
+        id === "new" && !phones.length ? null : (
+          <section
+            id={id}
+            className={id === "featured" ? "tv-white" : ""}
+            key={id}
+          >
+            <div className="tv-wrap">
+              <Heading
+                title={title}
+                sub={sub}
+                action={() =>
+                  phones === all ? search(title) : list(title, phones)
+                }
+              />
+              {grid(phones.slice(0, 5))}
+            </div>
+          </section>
+        ),
+      )}
       <section className="tv-budget">
         <div className="tv-wrap">
           <h2>Điện thoại theo tầm giá</h2>Khoanh vùng lựa chọn theo ngân sách
@@ -363,12 +455,12 @@ export default function HomePage() {
               <button
                 key={title}
                 onClick={() =>
-                  list(
-                    title,
-                    all.filter(
-                      (p) => p.price >= min * 1e6 && p.price < max * 1e6,
-                    ),
-                  )
+                  search(title, {
+                    minPrice: min * 1e6,
+                    ...(Number.isFinite(max)
+                      ? { maxPrice: (max * 1e6 - 0.01).toFixed(2) }
+                      : {}),
+                  })
                 }
               >
                 <FiArrowRight />
@@ -427,10 +519,11 @@ export default function HomePage() {
           </div>
           <div>
             <strong>Mua sắm</strong>
-            <button onClick={() => list("Tất cả điện thoại", all)}>
+            <button onClick={() => search("Tất cả điện thoại")}>
               Tất cả điện thoại
             </button>
-            <a href="#featured">Điện thoại nổi bật</a>
+            {best.length > 0 && <a href="#featured">Điện thoại bán chạy</a>}
+            {recent.length > 0 && <a href="#new">Điện thoại mới</a>}
             <a href="#sale">Ưu đãi</a>
           </div>
           <div>
@@ -478,7 +571,7 @@ export default function HomePage() {
       <Modal
         show={!!dialog}
         onHide={() => show(null)}
-        size={dialog?.[0] === null ? "xl" : "lg"}
+        size={[null, "catalog", "flash"].includes(dialog?.[0]) ? "xl" : "lg"}
         scrollable
         contentClassName="tv"
       >
@@ -487,7 +580,9 @@ export default function HomePage() {
         </Modal.Header>
         <Modal.Body>
           {dialog &&
-            (dialog[0] === null ? (
+            (dialog[0] === "catalog" ? (
+              <SearchResults filters={dialog[2]} grid={grid} />
+            ) : dialog[0] === null || dialog[0] === "flash" ? (
               grid(dialog[2])
             ) : (
               <>
