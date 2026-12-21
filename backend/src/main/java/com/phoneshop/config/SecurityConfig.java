@@ -1,6 +1,8 @@
 package com.phoneshop.config;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,107 +15,220 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import jakarta.servlet.DispatcherType;
+
+/**
+ * Cấu hình bảo mật hệ thống TechVina.
+ *
+ * Hỗ trợ hai chế độ xác thực: - local: JWT nội bộ. - cognito: AWS Cognito.
+ *
+ * Chuẩn hóa phản hồi lỗi 401 và 403.
+ */
 @Configuration
 public class SecurityConfig {
 
-	// Filter xác thực JWT Local.
-	private final JwtAuthenticationFilter jwtAuthenticationFilter;
+	// Chỉ lấy JWT Filter khi sử dụng Local
+	private final ObjectProvider<JwtAuthenticationFilter> jwtAuthenticationFilterProvider;
 
-	// Xử lý lỗi khi người dùng chưa được xác thực.
+	// Xử lý lỗi 401 Unauthorized
 	private final RestAuthenticationEntryPoint authenticationEntryPoint;
 
-	// Đọc chế độ xác thực từ file properties.
+	// Xử lý lỗi 403 Forbidden
+	private final RestAccessDeniedHandler accessDeniedHandler;
+
+	// Mặc định sử dụng AWS Cognito
 	@Value("${app.auth.mode:cognito}")
 	private String authMode;
 
-	// Constructor Injection.
-	public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
-			RestAuthenticationEntryPoint authenticationEntryPoint) {
+	/**
+	 * Constructor Injection.
+	 */
+	public SecurityConfig(ObjectProvider<JwtAuthenticationFilter> jwtAuthenticationFilterProvider,
+			RestAuthenticationEntryPoint authenticationEntryPoint, RestAccessDeniedHandler accessDeniedHandler) {
 
-		this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+		this.jwtAuthenticationFilterProvider = jwtAuthenticationFilterProvider;
+
 		this.authenticationEntryPoint = authenticationEntryPoint;
+
+		this.accessDeniedHandler = accessDeniedHandler;
 	}
 
+	// ================= SECURITY FILTER CHAIN =================
+
 	/**
-	 * Cấu hình bảo mật cho các REST API.
+	 * Cấu hình xác thực và phân quyền API.
 	 */
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http,
-			JwtAuthenticationConverter cognitoJwtAuthenticationConverter) throws Exception {
+			ObjectProvider<JwtAuthenticationConverter> cognitoConverterProvider) throws Exception {
+
+		boolean localMode = "local".equalsIgnoreCase(authMode);
+
+		boolean cognitoMode = "cognito".equalsIgnoreCase(authMode);
+
+		// Kiểm tra chế độ xác thực
+		if (!localMode && !cognitoMode) {
+
+			throw new IllegalStateException("Chế độ xác thực không hợp lệ: " + authMode);
+		}
+
+		// ================= CẤU HÌNH CHUNG =================
 
 		http
-				// Tắt CSRF.
+				// Giữ nguyên cấu hình CSRF hiện tại
 				.csrf(AbstractHttpConfigurer::disable)
 
-				// Kích hoạt CORS.
+				// Sử dụng cấu hình CORS của hệ thống
 				.cors(Customizer.withDefaults())
 
-				// Xử lý lỗi chưa xác thực.
-				.exceptionHandling(exception -> exception.authenticationEntryPoint(authenticationEntryPoint))
+				// Tắt form đăng nhập mặc định
+				.formLogin(AbstractHttpConfigurer::disable)
 
-				// Không sử dụng HTTP Session.
+				// Tắt HTTP Basic
+				.httpBasic(AbstractHttpConfigurer::disable)
+
+				// Tắt logout mặc định của Spring Security
+				.logout(AbstractHttpConfigurer::disable)
+
+				// Không lưu phiên đăng nhập trên server
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
-				// Cấu hình quyền truy cập API.
-				.authorizeHttpRequests(auth -> auth
+				// Chuẩn hóa phản hồi lỗi xác thực và phân quyền
+				.exceptionHandling(exception -> exception
 
-						.dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+						// HTTP 401
+						.authenticationEntryPoint(authenticationEntryPoint)
 
-						// Kiểm tra sức khỏe Backend.
-						.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+						// HTTP 403
+						.accessDeniedHandler(accessDeniedHandler));
 
-						// API công khai.
-						.requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh",
-								"/api/auth/logout", "/api/san-pham/noi-bat")
-						.permitAll()
+		// ================= PHÂN QUYỀN API =================
 
-						// API xem thông tin sản phẩm.
-						.requestMatchers(HttpMethod.GET, "/api/san-pham/*/chi-tiet", "/api/san-pham/*/phien-ban",
-								"/api/phien-ban/*/anh", "/api/danh-muc/active", "/api/thong-so-ky-thuat/**")
-						.permitAll()
+		http.authorizeHttpRequests(auth -> {
 
-						// API dành riêng cho quản trị viên.
-						.requestMatchers("/api/admin/**").hasRole(RoleConfig.ADMIN)
+			// Cho phép Spring xử lý lỗi nội bộ
+			auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
 
-						// API dành cho nhân viên và quản trị viên.
-						.requestMatchers("/api/nhan-vien/**").hasAnyRole(RoleConfig.STAFF, RoleConfig.ADMIN)
+			// ================= HEALTH CHECK =================
 
-						// API dành cho khách hàng và quản trị viên.
-						.requestMatchers("/api/khach-hang/**").hasAnyRole(RoleConfig.CUSTOMER, RoleConfig.ADMIN)
+			auth.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll();
 
-						// API đặt hàng dành riêng cho khách hàng.
-						.requestMatchers("/api/don-hang", "/api/don-hang/**").hasRole(RoleConfig.CUSTOMER)
+			// ================= XÁC THỰC LOCAL =================
 
-						// Các API còn lại yêu cầu xác thực.
-						.anyRequest().authenticated());
+			if (localMode) {
 
-		// Xác thực JWT Local.
-		if ("local".equalsIgnoreCase(authMode)) {
+				// Chỉ cho phép API đăng nhập nội bộ
+				// khi sử dụng chế độ Local
+				auth.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/refresh",
+						"/api/auth/logout").permitAll();
+			}
+
+			// Chặn các API xác thực nội bộ còn lại
+			auth.requestMatchers("/api/auth", "/api/auth/**").denyAll();
+
+			// ================= API CÔNG KHAI =================
+
+			// Khách chưa đăng nhập có thể xem sản phẩm
+			auth.requestMatchers(HttpMethod.GET, "/api/san-pham/noi-bat", "/api/san-pham/*/chi-tiet",
+					"/api/san-pham/*/phien-ban", "/api/phien-ban/*/anh", "/api/danh-muc/active",
+					"/api/thong-so-ky-thuat/*").permitAll();
+
+			// ================= LIÊN KẾT COGNITO =================
+
+			if (cognitoMode) {
+
+				// Kiểm tra tài khoản đang đăng nhập
+				auth.requestMatchers(HttpMethod.GET, "/api/account-link/me").authenticated();
+
+				// Liên kết tài khoản khách hàng với MySQL
+				auth.requestMatchers(HttpMethod.POST, "/api/account-link/customer").hasRole(RoleConfig.CUSTOMER);
+			}
+
+			// Chặn các API liên kết chưa được khai báo
+			auth.requestMatchers("/api/account-link/**").denyAll();
+
+			// ================= DANH MỤC =================
+
+			// Chỉ Admin được xem toàn bộ danh mục
+			// bao gồm danh mục đang bị ẩn
+			auth.requestMatchers(HttpMethod.GET, "/api/danh-muc", "/api/danh-muc/*").hasRole(RoleConfig.ADMIN);
+
+			// Chặn các thao tác ghi dữ liệu
+			// trên API danh mục cũ
+			auth.requestMatchers("/api/danh-muc", "/api/danh-muc/**").denyAll();
+
+			// ================= QUYỀN ADMIN =================
+
+			// Quản lý nhân viên
+			// Quản lý khách hàng
+			// Quản lý danh mục
+			auth.requestMatchers("/api/admin/**").hasRole(RoleConfig.ADMIN);
+
+			// ================= QUYỀN ADMIN VÀ STAFF =================
+
+			// Quản lý sản phẩm
+			// Quản lý phiên bản
+			// Quản lý giá bán
+			// Quản lý tồn kho
+			// Quản lý đơn hàng
+			// Dashboard
+			// Lookup
+			auth.requestMatchers("/api/nhan-vien/**").hasAnyRole(RoleConfig.STAFF, RoleConfig.ADMIN);
+
+			// ================= QUYỀN KHÁCH HÀNG =================
+
+			// Thông tin khách hàng
+			auth.requestMatchers("/api/khach-hang/**").hasAnyRole(RoleConfig.CUSTOMER, RoleConfig.ADMIN);
+
+			// Đặt hàng và xem đơn hàng cá nhân
+			auth.requestMatchers("/api/don-hang", "/api/don-hang/**").hasRole(RoleConfig.CUSTOMER);
+
+			// ================= MẶC ĐỊNH =================
+
+			// Chặn các API chưa được khai báo quyền
+			auth.anyRequest().denyAll();
+		});
+
+		// ================= JWT LOCAL =================
+
+		if (localMode) {
+
+			// Lấy JWT Filter khi sử dụng Local
+			JwtAuthenticationFilter jwtAuthenticationFilter = jwtAuthenticationFilterProvider.getObject();
 
 			http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
-
 		}
 
-		// Xác thực JWT do AWS Cognito cấp.
-		else if ("cognito".equalsIgnoreCase(authMode)) {
+		// ================= AWS COGNITO =================
 
-			http.oauth2ResourceServer(
-					oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(cognitoJwtAuthenticationConverter)));
+		if (cognitoMode) {
 
-		}
+			JwtAuthenticationConverter cognitoConverter = cognitoConverterProvider.getObject();
 
-		// Ngăn ứng dụng khởi động nếu cấu hình không hợp lệ.
-		else {
-			throw new IllegalStateException("Chế độ xác thực không hợp lệ: " + authMode);
+			http.oauth2ResourceServer(oauth2 -> oauth2
+
+					// Chuẩn hóa lỗi 401 của Cognito
+					.authenticationEntryPoint(authenticationEntryPoint)
+
+					// Chuẩn hóa lỗi 403 của Cognito
+					.accessDeniedHandler(accessDeniedHandler)
+
+					// Chuyển đổi quyền từ JWT Cognito
+					.jwt(jwt -> jwt.jwtAuthenticationConverter(cognitoConverter)));
 		}
 
 		return http.build();
 	}
 
+	// ================= ĐĂNG KÝ JWT FILTER =================
+
 	/**
-	 * Ngăn Spring Boot tự động đăng ký JWT Filter vào Servlet Container.
+	 * Chỉ cấu hình JWT Filter khi sử dụng Local.
+	 *
+	 * Ngăn Spring Boot đăng ký Filter tự động bên ngoài SecurityFilterChain.
 	 */
 	@Bean
+	@ConditionalOnProperty(name = "app.auth.mode", havingValue = "local", matchIfMissing = false)
 	public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(
 			JwtAuthenticationFilter jwtAuthenticationFilter) {
 
