@@ -57,4 +57,20 @@ public class SanPhamRequestDTO {
 	public void setTrangThai(Boolean trangThai) {
 		this.trangThai = trangThai;
 	}
+
+    private String ngayLenKe;
+    private boolean ngayLenKeProvided;
+
+    public String getNgayLenKe() {
+        return ngayLenKe;
+    }
+
+    public void setNgayLenKe(String ngayLenKe) {
+        this.ngayLenKe = ngayLenKe;
+        this.ngayLenKeProvided = true;
+    }
+
+    public boolean hasNgayLenKe() {
+        return ngayLenKeProvided;
+    }
 }

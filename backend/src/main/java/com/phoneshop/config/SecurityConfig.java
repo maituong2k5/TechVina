@@ -150,6 +150,7 @@ public class SecurityConfig {
                     "/api/san-pham/*/chi-tiet",
                     "/api/san-pham/*/phien-ban",
                     "/api/phien-ban/*/anh",
+                    "/api/product-images/*",
                     "/api/danh-muc/active",
                     "/api/thong-so-ky-thuat/**")
                     .permitAll();

@@ -1,5 +1,7 @@
 package com.phoneshop.entity;
 
+import java.time.LocalDateTime;
+
 //Import các annotation của JPA
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -147,4 +149,15 @@ public class SanPham {
 		this.trangThai = trangThai;
 	}
 
+
+    @Column(name = "NgayLenKe")
+    private LocalDateTime ngayLenKe;
+
+    public LocalDateTime getNgayLenKe() {
+        return ngayLenKe;
+    }
+
+    public void setNgayLenKe(LocalDateTime ngayLenKe) {
+        this.ngayLenKe = ngayLenKe;
+    }
 }

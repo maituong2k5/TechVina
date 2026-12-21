@@ -93,4 +93,12 @@ public class AdminSanPhamController {
 
 		return ResponseEntity.ok(sanPhamService.capNhatTrangThai(id, trangThai));
 	}
+
+    public record NgayLenKeRequest(
+            @com.fasterxml.jackson.annotation.JsonProperty(value = "ngayLenKe", required = true) String ngayLenKe) {}
+
+    @PatchMapping("/{id}/release-date")
+    public SanPhamResponseDTO capNhatNgayLenKe(@PathVariable Integer id, @RequestBody NgayLenKeRequest body) {
+        return sanPhamService.capNhatNgayLenKe(id, body.ngayLenKe());
+    }
 }

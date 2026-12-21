@@ -1,6 +1,8 @@
 
 package com.phoneshop.dto;
 
+import java.time.LocalDateTime;
+
 /**
  * DTO trả về thông tin sản phẩm cho trang quản trị.
  */
@@ -92,4 +94,15 @@ public class SanPhamResponseDTO {
 	public void setTrangThai(Boolean trangThai) {
 		this.trangThai = trangThai;
 	}
+
+    @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+    private LocalDateTime ngayLenKe;
+
+    public LocalDateTime getNgayLenKe() {
+        return ngayLenKe;
+    }
+
+    public void setNgayLenKe(LocalDateTime ngayLenKe) {
+        this.ngayLenKe = ngayLenKe;
+    }
 }

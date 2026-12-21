@@ -1,6 +1,11 @@
 
 package com.phoneshop.service;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -173,6 +178,9 @@ public class AdminSanPhamService {
 		sanPham.setDanhMuc(danhMuc);
 		sanPham.setHang(hang);
 		sanPham.setMoTa(request.getMoTa());
+        if (request.hasNgayLenKe()) {
+            sanPham.setNgayLenKe(parseNgayLenKe(request.getNgayLenKe()));
+        }
 	}
 
 	// Kiểm tra dữ liệu đầu vào
@@ -232,7 +240,29 @@ public class AdminSanPhamService {
 
 		dto.setMoTa(sanPham.getMoTa());
 		dto.setTrangThai(sanPham.getTrangThai());
+        dto.setNgayLenKe(sanPham.getNgayLenKe());
 
 		return dto;
 	}
+
+    private static final DateTimeFormatter RELEASE_FORMAT = DateTimeFormatter
+            .ofPattern("uuuu-MM-dd'T'HH:mm[:ss]").withResolverStyle(ResolverStyle.STRICT);
+
+    private LocalDateTime parseNgayLenKe(String text) {
+        if (text == null) return null;
+        try {
+            LocalDateTime date = LocalDateTime.parse(text, RELEASE_FORMAT);
+            if (date.getYear() >= 1000 && date.getYear() <= 9999) return date;
+        } catch (DateTimeParseException ignored) {
+            // Dùng cùng phản hồi cho ngày sai định dạng và ngày ngoài phạm vi MySQL DATETIME.
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Ngày lên kệ không hợp lệ. Ví dụ 2026-12-21T09:30:00");
+    }
+
+    public SanPhamResponseDTO capNhatNgayLenKe(Integer id, String ngayLenKe) {
+        SanPham sanPham = timSanPhamTheoId(id);
+        sanPham.setNgayLenKe(parseNgayLenKe(ngayLenKe));
+        return chuyenSangDTO(sanPhamRepository.save(sanPham));
+    }
 }

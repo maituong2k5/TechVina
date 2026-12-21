@@ -18,4 +18,10 @@ public interface ThongSoKyThuatRepository extends JpaRepository<ThongSoKyThuat, 
 	 * Lấy danh sách thông số thuộc một nhóm. Sắp xếp theo thứ tự hiển thị tăng dần.
 	 */
 	List<ThongSoKyThuat> findByNhomThongSo_MaNhomOrderByThuTuHienThiAsc(Integer maNhom);
+
+    @org.springframework.data.jpa.repository.Query("""
+        SELECT t FROM ThongSoKyThuat t JOIN FETCH t.nhomThongSo n
+        ORDER BY n.thuTuHienThi, n.maNhom, t.thuTuHienThi, t.maThongSo
+        """)
+    List<ThongSoKyThuat> danhSachQuanLy();
 }

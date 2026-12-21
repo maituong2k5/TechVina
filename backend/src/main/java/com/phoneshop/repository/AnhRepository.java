@@ -12,5 +12,7 @@ public interface AnhRepository extends JpaRepository<Anh, Integer> {
      * Lấy danh sách ảnh của một phiên bản.
      * Sắp xếp theo thứ tự hiển thị tăng dần.
      */
+    boolean existsByDuongDanAnh(String duongDanAnh);
+
     List<Anh> findByPhienBan_MaPBOrderByThuTuHienThiAsc(Integer maPB);
 }	
