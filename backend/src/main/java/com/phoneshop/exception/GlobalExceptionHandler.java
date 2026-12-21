@@ -7,6 +7,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -24,232 +25,258 @@ import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * Xử lý tập trung ngoại lệ REST API của TechVina.
- *
- * Chuẩn hóa định dạng JSON trả về cho Frontend.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-	private static final Logger logger = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    private static final Logger logger =
+            LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-	private static final String LOI_HE_THONG = "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.";
+    private static final String LOI_HE_THONG =
+            "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.";
 
-	// ================= TẠO PHẢN HỒI LỖI =================
+    // ================= PHẢN HỒI LỖI =================
 
-	/**
-	 * Tạo cấu trúc JSON lỗi dùng chung.
-	 */
-	private Map<String, Object> taoDuLieuLoi(HttpStatusCode status, String message, HttpServletRequest request) {
+    private Map<String, Object> taoDuLieuLoi(
+            HttpStatusCode status,
+            String message,
+            HttpServletRequest request) {
 
-		Map<String, Object> error = new LinkedHashMap<>();
+        Map<String, Object> error = new LinkedHashMap<>();
 
-		HttpStatus httpStatus = HttpStatus.resolve(status.value());
+        HttpStatus httpStatus = HttpStatus.resolve(status.value());
 
-		error.put("timestamp", OffsetDateTime.now().toString());
+        error.put("timestamp", OffsetDateTime.now().toString());
+        error.put("status", status.value());
+        error.put("error", httpStatus != null
+                ? httpStatus.getReasonPhrase()
+                : "HTTP Error");
+        error.put("message", message);
+        error.put("path", request.getRequestURI());
 
-		error.put("status", status.value());
+        return error;
+    }
 
-		error.put("error", httpStatus != null ? httpStatus.getReasonPhrase() : "HTTP Error");
+    private ResponseEntity<Map<String, Object>> taoPhanHoiLoi(
+            HttpStatusCode status,
+            String message,
+            HttpServletRequest request) {
 
-		error.put("message", message);
+        return ResponseEntity.status(status)
+                .body(taoDuLieuLoi(status, message, request));
+    }
 
-		error.put("path", request.getRequestURI());
+    // ================= VALIDATION - 400 =================
 
-		return error;
-	}
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> xuLyLoiValidation(
+            MethodArgumentNotValidException exception,
+            HttpServletRequest request) {
 
-	/**
-	 * Trả về ResponseEntity lỗi.
-	 */
-	private ResponseEntity<Map<String, Object>> taoPhanHoiLoi(HttpStatusCode status, String message,
-			HttpServletRequest request) {
+        Map<String, String> errors = new LinkedHashMap<>();
 
-		return ResponseEntity.status(status).body(taoDuLieuLoi(status, message, request));
-	}
+        exception.getBindingResult().getFieldErrors()
+                .forEach(error -> errors.putIfAbsent(
+                        error.getField(),
+                        error.getDefaultMessage()));
 
-	// ================= VALIDATION - 400 =================
+        Map<String, Object> response = taoDuLieuLoi(
+                HttpStatus.BAD_REQUEST,
+                "Dữ liệu đầu vào không hợp lệ.",
+                request);
 
-	/**
-	 * Xử lý lỗi dữ liệu đầu vào từ @Valid.
-	 */
-	@ExceptionHandler(MethodArgumentNotValidException.class)
-	public ResponseEntity<Map<String, Object>> xuLyLoiValidation(MethodArgumentNotValidException exception,
-			HttpServletRequest request) {
+        response.put("errors", errors);
 
-		Map<String, String> errors = new LinkedHashMap<>();
+        return ResponseEntity.badRequest().body(response);
+    }
 
-		exception.getBindingResult().getFieldErrors().forEach(error -> {
+    // ================= ĐĂNG NHẬP - 401 =================
 
-			errors.putIfAbsent(error.getField(), error.getDefaultMessage());
-		});
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<Map<String, Object>> xuLyLoiDangNhap(
+            InvalidCredentialsException exception,
+            HttpServletRequest request) {
 
-		Map<String, Object> response = taoDuLieuLoi(HttpStatus.BAD_REQUEST, "Dữ liệu đầu vào không hợp lệ.", request);
+        return taoPhanHoiLoi(
+                HttpStatus.UNAUTHORIZED,
+                exception.getMessage(),
+                request);
+    }
 
-		response.put("errors", errors);
+    // ================= DỮ LIỆU KHÔNG HỢP LỆ =================
 
-		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
-	}
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, Object>> xuLyDuLieuKhongHopLe(
+            IllegalArgumentException exception,
+            HttpServletRequest request) {
 
-	// ================= LỖI ĐĂNG NHẬP - 401 =================
+        String message = exception.getMessage();
 
-	/**
-	 * Xử lý lỗi xác thực tài khoản nội bộ.
-	 */
-	@ExceptionHandler(InvalidCredentialsException.class)
-	public ResponseEntity<Map<String, Object>> xuLyLoiDangNhap(InvalidCredentialsException exception,
-			HttpServletRequest request) {
+        if (message == null || message.isBlank()) {
+            message = "Dữ liệu đầu vào không hợp lệ.";
+        }
 
-		return taoPhanHoiLoi(HttpStatus.UNAUTHORIZED, exception.getMessage(), request);
-	}
+        return taoPhanHoiLoi(
+                HttpStatus.BAD_REQUEST,
+                message,
+                request);
+    }
 
-	// ================= DỮ LIỆU KHÔNG HỢP LỆ - 400 =================
+    // ================= RESPONSE STATUS EXCEPTION =================
 
-	/**
-	 * Xử lý lỗi nghiệp vụ đầu vào.
-	 */
-	@ExceptionHandler(IllegalArgumentException.class)
-	public ResponseEntity<Map<String, Object>> xuLyDuLieuKhongHopLe(IllegalArgumentException exception,
-			HttpServletRequest request) {
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> xuLyLoiTrangThaiHTTP(
+            ResponseStatusException exception,
+            HttpServletRequest request) {
 
-		String message = exception.getMessage();
+        HttpStatusCode status = exception.getStatusCode();
 
-		if (message == null || message.isBlank()) {
-			message = "Dữ liệu đầu vào không hợp lệ.";
-		}
+        String message = exception.getReason();
 
-		return taoPhanHoiLoi(HttpStatus.BAD_REQUEST, message, request);
-	}
+        if (status.is5xxServerError()) {
 
-	// ================= RESPONSE STATUS EXCEPTION =================
+            logger.error("Lỗi hệ thống tại API {}",
+                    request.getRequestURI(), exception);
 
-	/**
-	 * Giữ nguyên mã HTTP do Service chủ động trả về. Không tiết lộ thông tin lỗi
-	 * nội bộ khi gặp lỗi 5xx.
-	 */
-	@ExceptionHandler(ResponseStatusException.class)
-	public ResponseEntity<Map<String, Object>> xuLyLoiTrangThaiHTTP(ResponseStatusException exception,
-			HttpServletRequest request) {
+            message = LOI_HE_THONG;
 
-		HttpStatusCode status = exception.getStatusCode();
+        } else if (message == null || message.isBlank()) {
 
-		String message = exception.getReason();
+            message = "Không thể thực hiện yêu cầu.";
+        }
 
-		if (status.is5xxServerError()) {
+        return ResponseEntity.status(status)
+                .headers(exception.getHeaders())
+                .body(taoDuLieuLoi(status, message, request));
+    }
 
-			logger.error("Lỗi hệ thống tại API {}", request.getRequestURI(), exception);
+    // ================= SAI KIỂU DỮ LIỆU - 400 =================
 
-			message = LOI_HE_THONG;
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, Object>> xuLySaiKieuDuLieu(
+            MethodArgumentTypeMismatchException exception,
+            HttpServletRequest request) {
 
-		} else if (message == null || message.isBlank()) {
+        return taoPhanHoiLoi(
+                HttpStatus.BAD_REQUEST,
+                "Tham số " + exception.getName() + " không hợp lệ.",
+                request);
+    }
 
-			message = "Không thể thực hiện yêu cầu.";
-		}
+    // ================= THIẾU THAM SỐ - 400 =================
 
-		return ResponseEntity.status(status).headers(exception.getHeaders())
-				.body(taoDuLieuLoi(status, message, request));
-	}
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<Map<String, Object>> xuLyThieuThamSo(
+            MissingServletRequestParameterException exception,
+            HttpServletRequest request) {
 
-	// ================= SAI KIỂU DỮ LIỆU - 400 =================
+        return taoPhanHoiLoi(
+                HttpStatus.BAD_REQUEST,
+                "Thiếu tham số bắt buộc: "
+                        + exception.getParameterName(),
+                request);
+    }
 
-	/**
-	 * Ví dụ truyền chuỗi vào tham số kiểu Integer.
-	 */
-	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
-	public ResponseEntity<Map<String, Object>> xuLySaiKieuDuLieu(MethodArgumentTypeMismatchException exception,
-			HttpServletRequest request) {
+    // ================= JSON KHÔNG HỢP LỆ - 400 =================
 
-		return taoPhanHoiLoi(HttpStatus.BAD_REQUEST, "Tham số " + exception.getName() + " không hợp lệ.", request);
-	}
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> xuLyLoiJSON(
+            HttpMessageNotReadableException exception,
+            HttpServletRequest request) {
 
-	// ================= THIẾU THAM SỐ - 400 =================
+        return taoPhanHoiLoi(
+                HttpStatus.BAD_REQUEST,
+                "Dữ liệu JSON không hợp lệ hoặc bị thiếu.",
+                request);
+    }
 
-	@ExceptionHandler(MissingServletRequestParameterException.class)
-	public ResponseEntity<Map<String, Object>> xuLyThieuThamSo(MissingServletRequestParameterException exception,
-			HttpServletRequest request) {
+    // ================= RÀNG BUỘC DATABASE - 409 =================
 
-		return taoPhanHoiLoi(HttpStatus.BAD_REQUEST, "Thiếu tham số bắt buộc: " + exception.getParameterName(),
-				request);
-	}
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> xuLyLoiRangBuocDuLieu(
+            DataIntegrityViolationException exception,
+            HttpServletRequest request) {
 
-	// ================= JSON KHÔNG HỢP LỆ - 400 =================
+        logger.warn("Vi phạm ràng buộc dữ liệu tại API {}",
+                request.getRequestURI());
 
-	/**
-	 * Xử lý Request Body bị thiếu hoặc sai định dạng.
-	 */
-	@ExceptionHandler(HttpMessageNotReadableException.class)
-	public ResponseEntity<Map<String, Object>> xuLyLoiJSON(HttpMessageNotReadableException exception,
-			HttpServletRequest request) {
+        return taoPhanHoiLoi(
+                HttpStatus.CONFLICT,
+                "Dữ liệu bị trùng lặp hoặc vi phạm ràng buộc dữ liệu.",
+                request);
+    }
 
-		return taoPhanHoiLoi(HttpStatus.BAD_REQUEST, "Dữ liệu JSON không hợp lệ hoặc bị thiếu.", request);
-	}
+    // ================= KHÓA DỮ LIỆU - 409 =================
 
-	// ================= RÀNG BUỘC DATABASE - 409 =================
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, Object>> xuLyLoiKhoaDuLieu(
+            PessimisticLockingFailureException exception,
+            HttpServletRequest request) {
 
-	/**
-	 * Xử lý vi phạm ràng buộc dữ liệu MySQL.
-	 */
-	@ExceptionHandler(DataIntegrityViolationException.class)
-	public ResponseEntity<Map<String, Object>> xuLyLoiRangBuocDuLieu(DataIntegrityViolationException exception,
-			HttpServletRequest request) {
+        return taoPhanHoiLoi(
+                HttpStatus.CONFLICT,
+                "Dữ liệu đang được xử lý. Vui lòng thử lại sau.",
+                request);
+    }
 
-		logger.warn("Vi phạm ràng buộc dữ liệu tại API {}", request.getRequestURI());
+    // ================= KHÔNG CÓ QUYỀN - 403 =================
 
-		return taoPhanHoiLoi(HttpStatus.CONFLICT, "Dữ liệu bị trùng lặp hoặc vi phạm ràng buộc dữ liệu.", request);
-	}
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Map<String, Object>> xuLyKhongCoQuyen(
+            AccessDeniedException exception,
+            HttpServletRequest request) {
 
-	// ================= KHÔNG CÓ QUYỀN - 403 =================
+        return taoPhanHoiLoi(
+                HttpStatus.FORBIDDEN,
+                "Bạn không có quyền truy cập tài nguyên này.",
+                request);
+    }
 
-	/**
-	 * Xử lý lỗi phân quyền phát sinh trong Controller, Service hoặc quá trình xử lý
-	 * MVC.
-	 */
-	@ExceptionHandler(AccessDeniedException.class)
-	public ResponseEntity<Map<String, Object>> xuLyKhongCoQuyen(AccessDeniedException exception,
-			HttpServletRequest request) {
+    // ================= LỖI HỆ THỐNG =================
 
-		return taoPhanHoiLoi(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập tài nguyên này.", request);
-	}
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, Object>> xuLyLoiHeThong(
+            Exception exception,
+            HttpServletRequest request) {
 
-	// ================= LỖI HỆ THỐNG =================
+        if (exception instanceof ErrorResponse errorResponse) {
 
-	/**
-	 * Xử lý các ngoại lệ chưa được xử lý cụ thể.
-	 */
-	@ExceptionHandler(Exception.class)
-	public ResponseEntity<Map<String, Object>> xuLyLoiHeThong(Exception exception, HttpServletRequest request) {
+            HttpStatusCode status = errorResponse.getStatusCode();
 
-		// Giữ đúng mã trạng thái của các lỗi Spring MVC
-		// như 404, 405, 415...
-		if (exception instanceof ErrorResponse errorResponse) {
+            String message = switch (status.value()) {
 
-			HttpStatusCode status = errorResponse.getStatusCode();
+                case 400 -> "Yêu cầu không hợp lệ.";
 
-			String message = switch (status.value()) {
+                case 404 -> "Không tìm thấy tài nguyên yêu cầu.";
 
-			case 400 -> "Yêu cầu không hợp lệ.";
+                case 405 -> "Phương thức HTTP không được hỗ trợ.";
 
-			case 404 -> "Không tìm thấy tài nguyên yêu cầu.";
+                case 406 -> "Định dạng phản hồi không được hỗ trợ.";
 
-			case 405 -> "Phương thức HTTP không được hỗ trợ.";
+                case 415 -> "Định dạng dữ liệu gửi lên không được hỗ trợ.";
 
-			case 406 -> "Định dạng phản hồi không được hỗ trợ.";
+                default -> status.is5xxServerError()
+                        ? LOI_HE_THONG
+                        : "Không thể thực hiện yêu cầu.";
+            };
 
-			case 415 -> "Định dạng dữ liệu gửi lên không được hỗ trợ.";
+            if (status.is5xxServerError()) {
 
-			default -> status.is5xxServerError() ? LOI_HE_THONG : "Không thể thực hiện yêu cầu.";
-			};
+                logger.error("Lỗi Spring MVC tại API {}",
+                        request.getRequestURI(), exception);
+            }
 
-			if (status.is5xxServerError()) {
+            return ResponseEntity.status(status)
+                    .headers(errorResponse.getHeaders())
+                    .body(taoDuLieuLoi(status, message, request));
+        }
 
-				logger.error("Lỗi Spring MVC tại API {}", request.getRequestURI(), exception);
-			}
+        logger.error("Lỗi hệ thống tại API {}",
+                request.getRequestURI(), exception);
 
-			return ResponseEntity.status(status).headers(errorResponse.getHeaders())
-					.body(taoDuLieuLoi(status, message, request));
-		}
-
-		logger.error("Lỗi hệ thống tại API {}", request.getRequestURI(), exception);
-
-		return taoPhanHoiLoi(HttpStatus.INTERNAL_SERVER_ERROR, LOI_HE_THONG, request);
-	}
+        return taoPhanHoiLoi(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                LOI_HE_THONG,
+                request);
+    }
 }

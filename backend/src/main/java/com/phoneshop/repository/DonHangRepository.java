@@ -1,4 +1,3 @@
-
 package com.phoneshop.repository;
 
 import java.time.LocalDateTime;
@@ -17,64 +16,88 @@ import com.phoneshop.entity.DonHang;
 
 import jakarta.persistence.LockModeType;
 
-/**
- * Repository quản lý dữ liệu đơn hàng.
- */
 @Repository
-public interface DonHangRepository extends JpaRepository<DonHang, Integer> {
+public interface DonHangRepository
+        extends JpaRepository<DonHang, Integer> {
 
-	// ==================== CUSTOMER ====================
+    // ================= CUSTOMER =================
 
-	// Lấy danh sách đơn hàng của khách hàng.
-	List<DonHang> findByKhachHang_MaKHOrderByNgayDatDescMaDHDesc(Integer maKH);
+    List<DonHang> findByKhachHang_MaKHOrderByNgayDatDescMaDHDesc(
+            Integer maKH);
 
-	// ==================== ADMIN / STAFF ====================
+    // ================= ADMIN / STAFF =================
 
-	// Tìm kiếm, lọc và phân trang đơn hàng.
-	@Query("""
-			SELECT dh
-			FROM DonHang dh
-			WHERE (
-			    :keyword IS NULL
-			    OR LOWER(dh.hoTenNguoiNhan)
-			        LIKE LOWER(CONCAT('%', :keyword, '%'))
-			    OR dh.soDienThoaiNguoiNhan
-			        LIKE CONCAT('%', :keyword, '%')
-			)
-			AND (
-			    :maDH IS NULL
-			    OR dh.maDH = :maDH
-			)
-			AND (
-			    :maTrangThai IS NULL
-			    OR dh.trangThaiDonHang.maTrangThai = :maTrangThai
-			)
-			AND (
-			    :maKH IS NULL
-			    OR dh.khachHang.maKH = :maKH
-			)
-			AND (
-			    :tuNgay IS NULL
-			    OR dh.ngayDat >= :tuNgay
-			)
-			AND (
-			    :denNgay IS NULL
-			    OR dh.ngayDat < :denNgay
-			)
-			""")
-	Page<DonHang> timKiemDonHangQuanLy(@Param("keyword") String keyword, @Param("maDH") Integer maDH,
-			@Param("maTrangThai") Integer maTrangThai, @Param("maKH") Integer maKH,
-			@Param("tuNgay") LocalDateTime tuNgay, @Param("denNgay") LocalDateTime denNgay, Pageable pageable);
+    List<DonHang> findAllByOrderByNgayDatDescMaDHDesc();
 
-	// Khóa đơn hàng khi thực hiện cập nhật trạng thái.
-	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	@Query("""
-			SELECT dh
-			FROM DonHang dh
-			WHERE dh.maDH = :maDH
-			""")
-	Optional<DonHang> findByMaDHForUpdate(@Param("maDH") Integer maDH);
+    @Query("""
+            SELECT dh
+            FROM DonHang dh
+            WHERE (
+                :keyword IS NULL
+                OR LOWER(dh.hoTenNguoiNhan)
+                    LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR dh.soDienThoaiNguoiNhan
+                    LIKE CONCAT('%', :keyword, '%')
+            )
+            AND (:maDH IS NULL OR dh.maDH = :maDH)
+            AND (
+                :maTrangThai IS NULL
+                OR dh.trangThaiDonHang.maTrangThai = :maTrangThai
+            )
+            AND (:maKH IS NULL OR dh.khachHang.maKH = :maKH)
+            AND (:tuNgay IS NULL OR dh.ngayDat >= :tuNgay)
+            AND (:denNgay IS NULL OR dh.ngayDat < :denNgay)
+            """)
+    Page<DonHang> timKiemDonHangQuanLy(
+            @Param("keyword") String keyword,
+            @Param("maDH") Integer maDH,
+            @Param("maTrangThai") Integer maTrangThai,
+            @Param("maKH") Integer maKH,
+            @Param("tuNgay") LocalDateTime tuNgay,
+            @Param("denNgay") LocalDateTime denNgay,
+            Pageable pageable);
 
-	// Đếm số lượng đơn hàng theo trạng thái.
-	long countByTrangThaiDonHang_MaTrangThai(Integer maTrangThai);
+    @Query("""
+            SELECT dh
+            FROM DonHang dh
+            WHERE (
+                :maTrangThai IS NULL
+                OR dh.trangThaiDonHang.maTrangThai = :maTrangThai
+            )
+            AND (
+                :keyword = ''
+                OR CAST(dh.maDH AS string) = :keyword
+                OR LOWER(dh.hoTenNguoiNhan)
+                    LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR dh.soDienThoaiNguoiNhan
+                    LIKE CONCAT('%', :keyword, '%')
+            )
+            ORDER BY dh.ngayDat DESC, dh.maDH DESC
+            """)
+    Page<DonHang> timKiemDonHang(
+            @Param("keyword") String keyword,
+            @Param("maTrangThai") Integer maTrangThai,
+            Pageable pageable);
+
+    // Khóa đơn hàng khi cập nhật.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT dh
+            FROM DonHang dh
+            WHERE dh.maDH = :maDH
+            """)
+    Optional<DonHang> findByMaDHForUpdate(
+            @Param("maDH") Integer maDH);
+
+    // Đếm đơn hàng theo trạng thái.
+    long countByTrangThaiDonHang_MaTrangThai(
+            Integer maTrangThai);
+
+    // Thống kê đơn hàng theo trạng thái.
+    @Query("""
+            SELECT dh.trangThaiDonHang.maTrangThai, COUNT(dh)
+            FROM DonHang dh
+            GROUP BY dh.trangThaiDonHang.maTrangThai
+            """)
+    List<Object[]> thongKeTheoTrangThai();
 }

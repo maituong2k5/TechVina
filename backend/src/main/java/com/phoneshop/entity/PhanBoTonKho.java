@@ -12,40 +12,33 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 /**
- * Entity quản lý phân bổ tồn kho của chi tiết đơn hàng.
+ * Lưu thông tin phân bổ sản phẩm từ từng kho
+ * cho mỗi chi tiết đơn hàng.
  */
 @Entity
-@Table(
-        name = "phanbotonkho",
-        uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "UQ_PhanBo_ChiTiet_TonKho",
-                        columnNames = {
-                                "MaCTDH",
-                                "MaTonKho"
-                        }
-                )
-        }
-)
+@Table(name = "phanbotonkho", uniqueConstraints = {
+        @UniqueConstraint(
+                name = "UQ_PhanBo_ChiTiet_TonKho",
+                columnNames = {"MaCTDH", "MaTonKho"})
+})
 public class PhanBoTonKho {
 
-    // Khóa chính của bản ghi phân bổ.
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "MaPhanBo")
     private Integer maPhanBo;
 
-    // Chi tiết đơn hàng được phân bổ.
+    // Chi tiết đơn hàng được phân bổ
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "MaCTDH", nullable = false)
     private ChiTietDonHang chiTietDonHang;
 
-    // Bản ghi tồn kho đã bị trừ.
+    // Bản ghi tồn kho đã bị trừ
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "MaTonKho", nullable = false)
     private TonKho tonKho;
 
-    // Số lượng sản phẩm đã lấy từ kho.
+    // Số lượng sản phẩm lấy từ kho
     @Column(name = "SoLuong", nullable = false)
     private Integer soLuong;
 
@@ -64,9 +57,7 @@ public class PhanBoTonKho {
         return chiTietDonHang;
     }
 
-    public void setChiTietDonHang(
-            ChiTietDonHang chiTietDonHang) {
-
+    public void setChiTietDonHang(ChiTietDonHang chiTietDonHang) {
         this.chiTietDonHang = chiTietDonHang;
     }
 
