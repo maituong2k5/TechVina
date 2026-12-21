@@ -3,6 +3,7 @@ package com.phoneshop.config;
 import java.io.IOException;
 import java.util.List;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.phoneshop.service.JwtService;
+import com.phoneshop.service.LocalAccountAccessService;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -18,93 +20,108 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Filter xử lý xác thực JWT cho các HTTP Request.
+ * Filter xác thực JWT nội bộ của TechVina.
  *
- * Mỗi request chỉ được Filter xử lý một lần.
+ * Chỉ hoạt động khi app.auth.mode=local. Không khởi tạo khi sử dụng AWS
+ * Cognito.
  */
 @Component
+@ConditionalOnProperty(name = "app.auth.mode", havingValue = "local", matchIfMissing = false)
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-	// Service chuyên xử lý JWT.
 	private final JwtService jwtService;
 
-	/**
-	 * Constructor Injection: Spring tự động cung cấp JwtService.
-	 *
-	 * @param jwtService service xử lý JWT
-	 */
-	public JwtAuthenticationFilter(JwtService jwtService) {
-		this.jwtService = jwtService;
-	}
+	private final LocalAccountAccessService accountAccess;
 
 	/**
-	 * Trích xuất JWT từ Authorization Header.
-	 *
-	 * @param request HTTP Request từ Client
-	 * @return JWT nếu tồn tại, null nếu không có
+	 * Constructor Injection.
+	 */
+	public JwtAuthenticationFilter(JwtService jwtService, LocalAccountAccessService accountAccess) {
+
+		this.jwtService = jwtService;
+		this.accountAccess = accountAccess;
+	}
+
+	// ================= TRÍCH XUẤT TOKEN =================
+
+	/**
+	 * Lấy JWT từ Authorization Header.
 	 */
 	private String trichXuatToken(HttpServletRequest request) {
 
-		// Lấy giá trị Authorization Header.
 		String authorizationHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
 
-		// Kiểm tra Header có tồn tại và bắt đầu bằng Bearer hay không.
 		if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+
 			return null;
 		}
 
-		// Loại bỏ tiền tố "Bearer " để lấy JWT.
-		return authorizationHeader.substring(7);
+		String token = authorizationHeader.substring(7).trim();
+
+		if (token.isBlank()) {
+			return null;
+		}
+
+		return token;
 	}
 
+	// ================= XỬ LÝ XÁC THỰC =================
+
 	/**
-	 * Xử lý xác thực JWT cho mỗi HTTP Request.
-	 *
-	 * @param request     HTTP Request từ Client
-	 * @param response    HTTP Response trả về Client
-	 * @param filterChain chuỗi Filter tiếp theo
+	 * Kiểm tra JWT và thiết lập thông tin xác thực cho Spring Security.
 	 */
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
 			throws ServletException, IOException {
 
-		// Trích xuất Access Token từ HTTP Header.
+		// Lấy token từ request
 		String token = trichXuatToken(request);
 
-		// Nếu request không có Token, chuyển tiếp request.
-		// Các API công khai vẫn có thể được truy cập.
+		// Không có token thì tiếp tục chuỗi Filter
 		if (token == null) {
+
 			filterChain.doFilter(request, response);
 			return;
 		}
 
-		// Kiểm tra chữ ký và thời hạn của Access Token.
+		// Kiểm tra tính hợp lệ của JWT
 		if (!jwtService.kiemTraTokenHopLe(token)) {
 
-			// Token không hợp lệ hoặc đã hết hạn.
 			filterChain.doFilter(request, response);
 			return;
 		}
 
-		// Trích xuất email và vai trò từ Access Token.
+		// Lấy thông tin tài khoản từ JWT
+		Integer maTaiKhoan = jwtService.trichXuatMaTaiKhoan(token);
+
 		String email = jwtService.trichXuatEmail(token);
+
 		String vaiTro = jwtService.trichXuatVaiTro(token);
 
-		// Tạo danh sách quyền từ vai trò trong JWT.
-		// Spring Security yêu cầu quyền có tiền tố ROLE_.
-		List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_" + vaiTro));
+		// Kiểm tra thông tin tài khoản trong database
+		// Bao gồm trạng thái hoạt động và vai trò
+		if (!accountAccess.choPhepXacThuc(maTaiKhoan, email, vaiTro)) {
 
-		// Tạo đối tượng Authentication đại diện cho người dùng đã xác thực.
-		UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(email, null,
-				authorities);
+			filterChain.doFilter(request, response);
+			return;
+		}
 
-		// Lưu thông tin xác thực vào SecurityContext của Spring Security.
+		// Chỉ thiết lập xác thực khi chưa có
+		// thông tin đăng nhập trong SecurityContext
 		if (SecurityContextHolder.getContext().getAuthentication() == null) {
+
+			// Chuyển vai trò thành quyền của Spring Security
+			List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_" + vaiTro));
+
+			// Tạo đối tượng xác thực
+			UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(email, null,
+					authorities);
+
+			// Lưu thông tin xác thực vào SecurityContext
 			SecurityContextHolder.getContext().setAuthentication(authentication);
 		}
 
-		// Tiếp tục xử lý request qua các filter tiếp theo.
+		// Tiếp tục xử lý request
 		filterChain.doFilter(request, response);
 	}
-
 }

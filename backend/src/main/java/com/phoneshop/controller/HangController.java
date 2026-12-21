@@ -4,13 +4,13 @@ import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.phoneshop.dto.HangDTO;
-import com.phoneshop.repository.HangRepository;
+import com.phoneshop.repository.HangCongKhaiRepository;
 
 @RestController
 public class HangController {
-    private final HangRepository repository;
+    private final HangCongKhaiRepository repository;
 
-    public HangController(HangRepository repository) {
+    public HangController(HangCongKhaiRepository repository) {
         this.repository = repository;
     }
 

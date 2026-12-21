@@ -1,3 +1,4 @@
+
 name: TechVina Integration CI
 
 on:
@@ -5,10 +6,12 @@ on:
     branches:
       - integration/techvina
       - feature/ci-integration
+      - fix/maven-ci-build
 
   pull_request:
     branches:
       - integration/techvina
+      - master
 
   workflow_dispatch:
 
@@ -31,10 +34,23 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
 
       - name: Build Spring Boot
-        run: mvn -B -ntp clean package -DskipTests
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Maven build attempt $attempt"
+
+            if mvn -s "$GITHUB_WORKSPACE/.github/maven-settings.xml" -B -ntp -U clean package -DskipTests; then
+              exit 0
+            fi
+
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+
+          exit 1
 
   frontend:
     name: Build Frontend

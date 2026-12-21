@@ -1,24 +1,20 @@
+
 package com.phoneshop.repository;
 
 import java.util.List;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Repository;
-import com.phoneshop.dto.HangDTO;
 
-@Repository
-public class HangRepository {
-    private final JdbcTemplate jdbc;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-    public HangRepository(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
-    }
+import com.phoneshop.entity.Hang;
 
-    public List<HangDTO> layHangHoatDong() {
-        return jdbc.query("""
-                SELECT MaHang, TenHang
-                FROM hang
-                WHERE TrangThai = 1
-                ORDER BY TenHang, MaHang
-                """, (rs, index) -> new HangDTO(rs.getInt("MaHang"), rs.getString("TenHang")));
-    }
+public interface HangRepository extends JpaRepository<Hang, Integer> {
+
+	// Lấy danh sách hãng theo thứ tự tên
+	List<Hang> findAllByOrderByTenHangAsc();
+
+	// Tìm kiếm hãng theo tên
+	List<Hang> findByTenHangContainingIgnoreCase(String tenHang);
+
+	// Kiểm tra tên hãng đã tồn tại
+	boolean existsByTenHangIgnoreCase(String tenHang);
 }
