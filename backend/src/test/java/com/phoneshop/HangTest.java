@@ -12,7 +12,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.phoneshop.controller.HangController;
-import com.phoneshop.repository.HangRepository;
+import com.phoneshop.repository.HangCongKhaiRepository;
 
 class HangTest {
     private JdbcTemplate db;
@@ -24,7 +24,7 @@ class HangTest {
         source = new EmbeddedDatabaseBuilder().generateUniqueName(true).setType(EmbeddedDatabaseType.H2).build();
         db = new JdbcTemplate(source);
         db.execute("CREATE TABLE hang(MaHang INT PRIMARY KEY, TenHang VARCHAR(50), TrangThai INT)");
-        mvc = MockMvcBuilders.standaloneSetup(new HangController(new HangRepository(db))).build();
+        mvc = MockMvcBuilders.standaloneSetup(new HangController(new HangCongKhaiRepository(db))).build();
     }
 
     @org.junit.jupiter.api.AfterEach

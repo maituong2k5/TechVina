@@ -27,4 +27,6 @@ public interface ChiTietThongSoRepository extends JpaRepository<ChiTietThongSo, 
 	@EntityGraph(attributePaths = "thongSoKyThuat.nhomThongSo")
 	List<ChiTietThongSo> findBySanPham_MaSPOrderByThongSoKyThuat_NhomThongSo_ThuTuHienThiAscThongSoKyThuat_ThuTuHienThiAsc(
 			Integer maSP);
+
+    java.util.Optional<ChiTietThongSo> findBySanPham_MaSPAndThongSoKyThuat_MaThongSo(int maSP, int maThongSo);
 }
