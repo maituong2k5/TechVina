@@ -72,11 +72,11 @@ public class SecurityConfig {
 							.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
 
 							// API xem sản phẩm nổi bật công khai.
-							.requestMatchers(HttpMethod.GET, "/api/san-pham/noi-bat").permitAll()
+							.requestMatchers(HttpMethod.GET, "/api/san-pham", "/api/san-pham/noi-bat", "/api/san-pham/ban-chay", "/api/san-pham/moi", "/api/san-pham/flash-sale").permitAll()
 
 							// API xem thông tin sản phẩm.
 							.requestMatchers(HttpMethod.GET, "/api/san-pham/*/chi-tiet", "/api/san-pham/*/phien-ban",
-									"/api/phien-ban/*/anh", "/api/danh-muc/active", "/api/thong-so-ky-thuat/**")
+									"/api/phien-ban/*/anh", "/api/danh-muc/active", "/api/hang/active", "/api/danh-gia/*/thong-ke", "/api/thong-so-ky-thuat/**")
 							.permitAll()
 
 							// API dành riêng cho quản trị viên.
