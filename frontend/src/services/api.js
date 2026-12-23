@@ -1,5 +1,5 @@
 // Lấy địa chỉ Backend từ biến môi trường.
-const BASE_URL = import.meta.env.VITE_API_BASE_URL;
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 
 /**
  * Hàm gọi API dùng chung cho toàn bộ ứng dụng.
@@ -17,13 +17,19 @@ const api = async (endpoint, options = {}) => {
     credentials: "include",
 
     headers: {
-      "Content-Type": "application/json",
+      ...(options.body == null || options.body instanceof FormData
+        ? {}
+        : { "Content-Type": "application/json" }),
       ...options.headers,
     },
   });
 
   // Kiểm tra trạng thái HTTP
   if (!response.ok) {
+    if (endpoint === "/api/don-hang" && response.status === 400) {
+      const detail = await response.json().catch(() => null);
+      if (detail?.message) throw new Error(detail.message);
+    }
     throw new Error(`API Error: ${response.status} - ${response.statusText}`);
   }
 

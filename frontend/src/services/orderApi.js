@@ -1,12 +1,12 @@
 import api from "./api";
 
 /**
- * Gửi yêu cầu đặt hàng COD đến Backend.
+ * Gửi yêu cầu đặt hàng đến Backend.
  *
  * @param {object} orderData - Thông tin người nhận và sản phẩm.
  * @param {string} accessToken - Cognito Access Token.
  */
-export const createCodOrder = async (orderData, accessToken) => {
+export const createOrder = async (orderData, accessToken) => {
   if (!accessToken) {
     throw new Error("Vui lòng đăng nhập trước khi đặt hàng.");
   }
@@ -19,6 +19,13 @@ export const createCodOrder = async (orderData, accessToken) => {
     body: JSON.stringify(orderData),
   });
 };
+
+export const getPayment = (path, token, signal) =>
+  api("/api/thanh-toan/" + path, {
+    signal,
+    cache: "no-store",
+    headers: { Authorization: "Bearer " + token },
+  });
 
 /**
  * Lấy danh sách đơn hàng của khách hàng đang đăng nhập.
@@ -55,3 +62,10 @@ export const getOrderDetail = async (maDH, accessToken) => {
     },
   });
 };
+
+// Server kiểm tra chủ đơn, thanh toán và hoàn kho trước khi trả về 204.
+export const cancelOrder = (id, token) =>
+  api("/api/don-hang/" + id + "/huy", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token },
+  });

@@ -10,6 +10,9 @@ import java.time.LocalDateTime;
 public class DonHangSummaryDTO {
 
 	private Integer maDH;
+    private java.util.List<ChiTietDonHangResponseDTO> danhSachSanPham;
+    public java.util.List<ChiTietDonHangResponseDTO> getDanhSachSanPham() { return danhSachSanPham; }
+    public void setDanhSachSanPham(java.util.List<ChiTietDonHangResponseDTO> items) { danhSachSanPham = items; }
 	private String trangThaiDonHang;
 	private BigDecimal tongTien;
 	private LocalDateTime ngayDat;

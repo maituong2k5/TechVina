@@ -3,6 +3,7 @@ package com.phoneshop.repository;
 
 import java.util.List;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -23,6 +24,9 @@ public interface ChiTietThongSoRepository extends JpaRepository<ChiTietThongSo, 
 	 * Lấy thông số của sản phẩm. Sắp xếp theo thứ tự nhóm và thứ tự thông số tăng
 	 * dần.
 	 */
+	@EntityGraph(attributePaths = "thongSoKyThuat.nhomThongSo")
 	List<ChiTietThongSo> findBySanPham_MaSPOrderByThongSoKyThuat_NhomThongSo_ThuTuHienThiAscThongSoKyThuat_ThuTuHienThiAsc(
 			Integer maSP);
+
+    java.util.Optional<ChiTietThongSo> findBySanPham_MaSPAndThongSoKyThuat_MaThongSo(int maSP, int maThongSo);
 }

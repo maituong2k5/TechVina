@@ -1,55 +1,46 @@
-.technical-specifications {
-  margin-top: 32px;
-
-  // Tiêu đề khu vực thông số
-  &__title {
-    margin-bottom: 20px;
-    font-size: 26px;
-    font-weight: 700;
-    color: #172b4d;
+.tv .pd .technical-specifications {
+  h2 {
+    margin-bottom: 14px;
   }
-
-  // Bảng thông số kỹ thuật
-  &__table {
-    width: 100%;
-    margin-bottom: 0;
-    border: 1px solid #dee2e6;
-    border-radius: 12px;
+  .spec-frame {
+    border: 1px solid #dde7f6;
+    border-radius: 4px;
     overflow: hidden;
+  }
+  table {
+    width: 100%;
     table-layout: fixed;
-
+    line-height: 1.45;
+  }
+  th,
+  td {
+    padding: 8px 12px;
+    color: #162c53;
+    vertical-align: top;
+    text-align: left;
+    white-space: pre-line;
+  }
+  th {
+    font-weight: 500;
+  }
+  thead,
+  tbody tr:nth-child(even) {
+    background: #f7f9fc;
+  }
+  tbody tr + tr {
+    border-top: 1px solid #dde7f6;
+  }
+  th:first-child {
+    width: 40%;
+  }
+  tbody th {
+    font-size: 12px;
+    color: #556a8b;
+  }
+  @media (max-width: 480px) {
+    th,
     td {
-      padding: 12px 18px;
-      font-size: 16px;
-      color: #555;
-      vertical-align: middle;
-      border: 1px solid #dee2e6;
-    }
-  }
-
-  // Cột tên thông số
-  &__name {
-    width: 30%;
-    background-color: #f1f1f1 !important;
-  }
-
-  // Cột giá trị thông số
-  &__value {
-    width: 70%;
-    background-color: #fff !important;
-    overflow-wrap: anywhere;
-  }
-
-  // Hàng tiêu đề của từng nhóm thông số
-  &__group {
-    td {
-      padding: 14px 18px;
-      background-color: #e9edf3;
-      color: #172b4d;
-      font-size: 17px;
-      font-weight: 700;
-      border-top: 1px solid #dee2e6;
-      border-bottom: 1px solid #dee2e6;
+      padding: 8px;
     }
   }
 }

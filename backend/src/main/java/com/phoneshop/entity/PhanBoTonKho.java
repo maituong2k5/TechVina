@@ -12,65 +12,68 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 /**
- * Lưu thông tin phân bổ sản phẩm từ từng kho cho mỗi chi tiết đơn hàng.
+ * Lưu thông tin phân bổ sản phẩm từ từng kho
+ * cho mỗi chi tiết đơn hàng.
  */
 @Entity
 @Table(name = "phanbotonkho", uniqueConstraints = {
-		@UniqueConstraint(name = "UQ_PhanBo_ChiTiet_TonKho", columnNames = { "MaCTDH", "MaTonKho" }) })
+        @UniqueConstraint(
+                name = "UQ_PhanBo_ChiTiet_TonKho",
+                columnNames = {"MaCTDH", "MaTonKho"})
+})
 public class PhanBoTonKho {
 
-	// Khóa chính của bản ghi phân bổ.
-	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	@Column(name = "MaPhanBo")
-	private Integer maPhanBo;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "MaPhanBo")
+    private Integer maPhanBo;
 
-	// Chi tiết đơn hàng được phân bổ.
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "MaCTDH", nullable = false)
-	private ChiTietDonHang chiTietDonHang;
+    // Chi tiết đơn hàng được phân bổ
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "MaCTDH", nullable = false)
+    private ChiTietDonHang chiTietDonHang;
 
-	// Bản ghi tồn kho đã bị trừ.
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "MaTonKho", nullable = false)
-	private TonKho tonKho;
+    // Bản ghi tồn kho đã bị trừ
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "MaTonKho", nullable = false)
+    private TonKho tonKho;
 
-	// Số lượng sản phẩm lấy từ kho.
-	@Column(name = "SoLuong", nullable = false)
-	private Integer soLuong;
+    // Số lượng sản phẩm lấy từ kho
+    @Column(name = "SoLuong", nullable = false)
+    private Integer soLuong;
 
-	public PhanBoTonKho() {
-	}
+    public PhanBoTonKho() {
+    }
 
-	public Integer getMaPhanBo() {
-		return maPhanBo;
-	}
+    public Integer getMaPhanBo() {
+        return maPhanBo;
+    }
 
-	public void setMaPhanBo(Integer maPhanBo) {
-		this.maPhanBo = maPhanBo;
-	}
+    public void setMaPhanBo(Integer maPhanBo) {
+        this.maPhanBo = maPhanBo;
+    }
 
-	public ChiTietDonHang getChiTietDonHang() {
-		return chiTietDonHang;
-	}
+    public ChiTietDonHang getChiTietDonHang() {
+        return chiTietDonHang;
+    }
 
-	public void setChiTietDonHang(ChiTietDonHang chiTietDonHang) {
-		this.chiTietDonHang = chiTietDonHang;
-	}
+    public void setChiTietDonHang(ChiTietDonHang chiTietDonHang) {
+        this.chiTietDonHang = chiTietDonHang;
+    }
 
-	public TonKho getTonKho() {
-		return tonKho;
-	}
+    public TonKho getTonKho() {
+        return tonKho;
+    }
 
-	public void setTonKho(TonKho tonKho) {
-		this.tonKho = tonKho;
-	}
+    public void setTonKho(TonKho tonKho) {
+        this.tonKho = tonKho;
+    }
 
-	public Integer getSoLuong() {
-		return soLuong;
-	}
+    public Integer getSoLuong() {
+        return soLuong;
+    }
 
-	public void setSoLuong(Integer soLuong) {
-		this.soLuong = soLuong;
-	}
+    public void setSoLuong(Integer soLuong) {
+        this.soLuong = soLuong;
+    }
 }

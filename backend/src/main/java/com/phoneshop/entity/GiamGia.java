@@ -27,7 +27,7 @@ public class GiamGia {
 	private Integer maGiamGia;
 
 	// Tên chương trình giảm giá
-	@Column(name = "TenGiamGia", nullable = false, length = 100)
+	@Column(name = "TenGiamGia", nullable = false, length = 150)
 	private String tenGiamGia;
 
 	// Loại giảm giá: FIXED hoặc PERCENT

@@ -14,6 +14,8 @@ public class DonHangDetailDTO {
 	private String trangThaiDonHang;
 	private LocalDateTime ngayDat;
 
+	private String emailNhanHang;
+	public String getEmailNhanHang() { return emailNhanHang; }
 	private String hoTenNguoiNhan;
 	private String soDienThoaiNguoiNhan;
 	private String tinhThanh;
@@ -25,9 +27,10 @@ public class DonHangDetailDTO {
 	private List<ChiTietDonHangResponseDTO> danhSachSanPham;
 
 	public DonHangDetailDTO(Integer maDH, String trangThaiDonHang, LocalDateTime ngayDat, String hoTenNguoiNhan,
-			String soDienThoaiNguoiNhan, String tinhThanh, String quanHuyen, String phuongXa, String diaChiChiTiet,
+			String emailNhanHang, String soDienThoaiNguoiNhan, String tinhThanh, String quanHuyen, String phuongXa, String diaChiChiTiet,
 			BigDecimal tongTien, List<ChiTietDonHangResponseDTO> danhSachSanPham) {
 
+		this.emailNhanHang = emailNhanHang;
 		this.maDH = maDH;
 		this.trangThaiDonHang = trangThaiDonHang;
 		this.ngayDat = ngayDat;

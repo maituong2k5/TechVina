@@ -1,366 +1,268 @@
-import React, { useState } from "react";
-import { FaShoppingCart } from "react-icons/fa";
+import { useState } from "react";
 import { useCart } from "../../../../context/CartContext";
+import { money } from "../../../../features/catalog/catalog";
+import "bootstrap-icons/font/bootstrap-icons.css";
 import "./ProductInformation.scss";
 
-/**
- * Hiển thị thông tin và thao tác mua sản phẩm.
- * Dữ liệu hiện tại là dữ liệu mẫu, sau này sẽ lấy từ API Spring Boot.
- */
-const ProductInformation = ({
-  danhSachPhienBan = [],
-  thongTinSanPham,
-  selectedMaPB,
-  setSelectedMaPB,
-  anhTheoPhienBan = {},
-}) => {
-  // Lấy hàm thêm sản phẩm vào giỏ hàng.
-  const { addToCart } = useCart();
-
-  // Số lượng sản phẩm khách hàng muốn mua.
-  const [quantity, setQuantity] = useState(1);
-
-  // Tăng số lượng nhưng không vượt quá tồn kho.
-  const increaseQuantity = () => {
-    const soLuongTon = phienBanDuocChon?.soLuongTon ?? 0;
-
-    setQuantity((prev) => Math.min(prev + 1, soLuongTon));
-  };
-  // Giảm số lượng sản phẩm
-  const decreaseQuantity = () => {
-    setQuantity((prev) => Math.max(prev - 1, 1));
-  };
-
-  // Lấy thông tin phiên bản hiện đang được chọn.
-  const phienBanDuocChon = danhSachPhienBan.find(
-    (phienBan) => phienBan.maPB === selectedMaPB,
+const colors = {
+  cam: "#ed7624",
+  titan: "#b7b4ac",
+  đen: "#202631",
+  bạc: "#e4e7ec",
+  trắng: "white",
+  xanh: "#5082bc",
+  "xanh đậm": "#343c57",
+  vàng: "gold",
+  tím: "#bd97df",
+  hồng: "pink",
+  đỏ: "red",
+  xám: "gray",
+};
+const config = (v) => v.ram + "-" + v.rom;
+const storage = (n) => (Number(n) === 1024 ? "1 TB" : n + " GB");
+export default function ProductInformation({
+  product,
+  v,
+  versions,
+  select,
+  price,
+  discount,
+  image,
+  rating,
+  highlights,
+  accessories,
+  clearExtras,
+}) {
+  const [qty, setQty] = useState(1);
+  const [added, setAdded] = useState(false);
+  const { cartItems, addToCart } = useCart();
+  const remaining =
+    v.soLuongTon - (cartItems.find((i) => i.maPB === v.maPB)?.quantity ?? 0);
+  const quantity = Math.min(Math.max(1, Number(qty)), Math.max(1, remaining));
+  const extrasTotal = accessories.reduce(
+    (sum, item) => sum + Number(item.giaSauGiam),
+    0,
   );
-
-  // Kiểm tra phiên bản được chọn có còn hàng không.
-  const hetHang = !phienBanDuocChon || phienBanDuocChon.soLuongTon <= 0;
-
-  /**
-   * Lấy danh sách cấu hình RAM/ROM không trùng lặp.
-   */
-  const versions = [
-    ...new Map(
-      danhSachPhienBan.map((phienBan) => [
-        `${phienBan.ram}GB ${phienBan.rom}GB`,
-        `${phienBan.ram}GB ${phienBan.rom}GB`,
-      ]),
-    ).values(),
-  ];
-
-  /**
-   * Lấy danh sách màu sắc theo cấu hình RAM/ROM đang chọn.
-   */
-  const colors = [
-    ...new Set(
-      danhSachPhienBan
-        .filter((phienBan) => {
-          if (!phienBanDuocChon) return false;
-
-          return (
-            phienBan.ram === phienBanDuocChon.ram &&
-            phienBan.rom === phienBanDuocChon.rom
-          );
-        })
-        .map((phienBan) => phienBan.tenMau),
-    ),
-  ];
-
-  // Tìm phiên bản đại diện cho từng màu trong RAM/ROM đang chọn.
-  const colorOptions = colors.map((tenMau) => {
-    const phienBan = danhSachPhienBan.find(
-      (item) =>
-        item.ram === phienBanDuocChon?.ram &&
-        item.rom === phienBanDuocChon?.rom &&
-        item.tenMau === tenMau,
+  function addSelectionToCart() {
+    addToCart(
+      {
+        ...v,
+        maSP: product.maSP,
+        tenSP: product.tenSP,
+        giaGoc: Number(v.gia),
+        gia: price,
+        anh: image,
+      },
+      quantity,
     );
-
-    return {
-      tenMau,
-      maPB: phienBan?.maPB,
-      anh: phienBan ? anhTheoPhienBan[phienBan.maPB]?.[0] : null,
-    };
-  });
-
-  /**
-   * Chọn cấu hình RAM/ROM.
-   * Ưu tiên giữ nguyên màu sắc đang chọn.
-   * Nếu màu hiện tại không tồn tại ở cấu hình mới,
-   * hệ thống sẽ chọn phiên bản đầu tiên.
-   */
-  const handleSelectVersion = (version) => {
-    const [ram, rom] = version
-      .split(" ")
-      .map((value) => parseInt(value.replace("GB", ""), 10));
-
-    // Tìm phiên bản có cùng RAM, ROM và màu hiện tại.
-    let phienBan = danhSachPhienBan.find(
-      (item) =>
-        item.ram === ram &&
-        item.rom === rom &&
-        item.tenMau === phienBanDuocChon?.tenMau,
-    );
-
-    // Nếu không có màu tương ứng, lấy phiên bản đầu tiên.
-    if (!phienBan) {
-      phienBan = danhSachPhienBan.find(
-        (item) => item.ram === ram && item.rom === rom,
+    for (const item of accessories) {
+      const { maPB, maSP, sku, tenSP, tenMau, giaSauGiam, anh, soLuongTon } =
+        item;
+      addToCart(
+        {
+          maPB,
+          maSP,
+          sku,
+          parentPB: v.maPB,
+          giaGoc: Number(item.gia),
+          tenSP,
+          tenMau,
+          gia: Number(giaSauGiam),
+          anh,
+          soLuongTon,
+        },
+        1,
       );
     }
-
-    if (phienBan) {
-      setSelectedMaPB(phienBan.maPB);
-      setQuantity(1);
-    }
-  };
-
-  /**
-   * Chọn màu sắc trong cấu hình RAM/ROM hiện tại.
-   */
-  const handleSelectColor = (tenMau) => {
-    if (!phienBanDuocChon) return;
-
-    const phienBan = danhSachPhienBan.find(
-      (item) =>
-        item.ram === phienBanDuocChon.ram &&
-        item.rom === phienBanDuocChon.rom &&
-        item.tenMau === tenMau,
+    clearExtras();
+    setAdded(
+      accessories.length
+        ? "Đã thêm điện thoại và " + accessories.length + " phụ kiện vào giỏ →"
+        : "Đã thêm vào giỏ hàng →",
     );
-
-    if (phienBan) {
-      setSelectedMaPB(phienBan.maPB);
-      setQuantity(1);
-    }
-  };
-
-  /**
-   * Định dạng giá tiền theo đơn vị Việt Nam đồng.
-   */
-  const formatCurrency = (price) => {
-    if (price == null) return "Đang cập nhật";
-
-    return new Intl.NumberFormat("vi-VN", {
-      style: "currency",
-      currency: "VND",
-    }).format(price);
-  };
-
-  /**
-   * Thêm phiên bản sản phẩm đang chọn vào giỏ hàng.
-   */
-  const handleAddToCart = () => {
-    // Không cho phép thêm sản phẩm khi hết hàng.
-    if (hetHang) return;
-
-    // Chuẩn bị thông tin phiên bản sản phẩm.
-    const product = {
-      maPB: phienBanDuocChon.maPB,
-      maSP: thongTinSanPham?.maSP,
-      tenSP: thongTinSanPham?.tenSP,
-      sku: phienBanDuocChon.sku,
-      ram: phienBanDuocChon.ram,
-      rom: phienBanDuocChon.rom,
-      tenMau: phienBanDuocChon.tenMau,
-      gia: phienBanDuocChon.giaSauGiam ?? phienBanDuocChon.gia,
-      soLuongTon: phienBanDuocChon.soLuongTon,
-      anh: anhTheoPhienBan[phienBanDuocChon.maPB]?.[0] || null,
-    };
-
-    // Thêm sản phẩm cùng số lượng người dùng đã chọn.
-    addToCart(product, quantity);
-  };
-
+  }
+  const options = [...new Set(versions.map(config))]
+    .map(
+      (key) =>
+        versions.find((x) => config(x) === key && x.tenMau === v.tenMau) ??
+        versions.find((x) => config(x) === key),
+    )
+    .sort((a, b) => a.rom - b.rom || a.ram - b.ram);
+  const benefits = [
+    [
+      "shield-check",
+      "Hàng chính hãng " + product.tenHang,
+      "Bảo hành 12 tháng tại trung tâm ủy quyền",
+    ],
+    [
+      "arrow-repeat",
+      "Đổi mới trong 30 ngày",
+      "Áp dụng cho lỗi kỹ thuật từ nhà sản xuất",
+    ],
+    [
+      "truck",
+      "Giao hàng miễn phí toàn quốc",
+      "Giao tận nơi, kiểm tra ngoại quan khi nhận hàng",
+    ],
+    [
+      "credit-card",
+      "Thanh toán linh hoạt",
+      "Chuyển khoản, thẻ và trả góp kỳ hạn phù hợp",
+    ],
+  ];
   return (
-    <div className="product-information">
-      {/* Thông tin cơ bản */}
-      <div className="product-information__header">
-        {/* Chỉ hiển thị khi có thông tin giảm giá thực tế */}
-        {/* <span className="product-information__discount">
-          
-        </span> */}
-
-        <h1 className="product-information__name">
-          {thongTinSanPham?.tenSP || "Đang tải sản phẩm..."}
-        </h1>
-
-        {/* Thông tin cơ bản lấy từ API */}
-        <div className="product-information__meta">
-          <span>Mã sản phẩm: {thongTinSanPham?.maSP ?? "..."}</span>
-
-          <span>
-            Thương hiệu:{" "}
-            <strong>{thongTinSanPham?.tenHang || "Đang cập nhật"}</strong>
-          </span>
-
-          <span>
-            Danh mục:{" "}
-            <strong>{thongTinSanPham?.tenDanhMuc || "Đang cập nhật"}</strong>
-          </span>
-        </div>
-
-        {/* Đánh giá sản phẩm */}
-        <div className="product-information__rating">
-          {/* Chỉ hiển thị khi có thông tin giảm giá thực tế */}
-          {/* <span className="product-information__stars">★★★★★</span>
-          <span>4.8 (32 đánh giá)</span>
-          <button type="button">Viết đánh giá</button> */}
-        </div>
-      </div>
-
-      {/* Giá bán và số lượng tồn kho */}
-
-      <div className="product-information__price">
-        <div>
-          <span className="product-information__current-price">
-            {formatCurrency(
-              phienBanDuocChon?.giaSauGiam ?? phienBanDuocChon?.gia,
-            )}
-          </span>
-
-          {phienBanDuocChon?.coGiamGia && (
-            <div className="product-information__discount">
-              <span className="product-information__original-price">
-                {formatCurrency(phienBanDuocChon.gia)}
-              </span>
-
-              <span className="product-information__discount-percent">
-                -{Math.round(phienBanDuocChon.phanTramGiam)}%
-              </span>
-            </div>
-          )}
-        </div>
-
-        <span className="product-information__stock">
-          ● Còn {phienBanDuocChon?.soLuongTon ?? 0} sản phẩm
+    <div className="purchase">
+      <div className="split">
+        {product.tenHang} · Chính hãng · Mã: {v.sku}
+        <span className={v.soLuongTon > 0 ? "good" : "saving"}>
+          {v.soLuongTon > 0 ? "✓ Còn hàng" : "Hết hàng"}
         </span>
       </div>
-
-      {/* Lựa chọn phiên bản RAM/ROM */}
-      <div className="product-information__option">
-        <h3>Phiên bản</h3>
-
-        <div className="product-information__version-list">
-          {versions.map((version) => {
-            // Kiểm tra phiên bản RAM/ROM đang được chọn.
-            const isActive = phienBanDuocChon
-              ? version ===
-                `${phienBanDuocChon.ram}GB ${phienBanDuocChon.rom}GB`
-              : false;
-
-            return (
-              <button
-                key={version}
-                type="button"
-                className={isActive ? "option-button active" : "option-button"}
-                onClick={() => handleSelectVersion(version)}
-              >
-                {version}
-              </button>
-            );
-          })}
-        </div>
+      <h1>{product.tenSP}</h1>
+      <div className="line">
+        {rating?.soLuotDanhGia > 0 && (
+          <>
+            <span className="stars">
+              {"★".repeat(Math.round(rating.diemTrungBinh))}
+            </span>
+            <b>{Number(rating.diemTrungBinh).toFixed(1)}/5</b>
+          </>
+        )}
+        <a href="#reviews">{rating?.soLuotDanhGia || ""} đánh giá</a> |{" "}
+        <a href="#questions">Hỏi đáp</a>
       </div>
-
-      {/* Lựa chọn màu sắc */}
-      <div className="product-information__option">
-        <h3>Màu sắc</h3>
-
-        <div className="product-information__color-list">
-          {colorOptions.map((color) => (
+      <div className="price line">
+        <em>{money(price)}</em>
+        {price < Number(v.gia) && (
+          <>
+            <del>{money(Number(v.gia))}</del>
+            <span className="saving">
+              {discount > 0 ? "Giảm " + discount + "%" : "Ưu đãi"}
+            </span>
+          </>
+        )}
+        <span>Đã bao gồm thuế VAT</span>
+      </div>
+      <b>Dung lượng bộ nhớ</b>
+      <div className="capacities">
+        {options.map((x) => (
+          <button
+            key={x.maPB}
+            aria-pressed={config(x) === config(v)}
+            onClick={() => select(x.maPB)}
+          >
+            {options.some((y) => y.rom === x.rom && y.ram !== x.ram) &&
+              x.ram + " GB / "}
+            {storage(x.rom)}
+            <div>{money(Number(x.giaSauGiam ?? x.gia))}</div>
+          </button>
+        ))}
+      </div>
+      <b>Màu sắc: {v.tenMau}</b>
+      <div className="line">
+        {versions
+          .filter((x) => config(x) === config(v))
+          .map((x) => (
             <button
-              key={color.tenMau}
-              type="button"
-              className={
-                phienBanDuocChon?.tenMau === color.tenMau
-                  ? "color-button active"
-                  : "color-button"
-              }
-              onClick={() => handleSelectColor(color.tenMau)}
+              key={x.maPB}
+              aria-pressed={x.maPB === v.maPB}
+              onClick={() => select(x.maPB)}
             >
-              {color.anh && (
-                <img
-                  src={color.anh}
-                  alt={`Điện thoại màu ${color.tenMau}`}
-                  className="color-button__image"
-                />
-              )}
-
-              <span className="color-button__name">{color.tenMau}</span>
+              <i
+                style={{
+                  background:
+                    colors[x.tenMau?.toLowerCase()] ??
+                    colors[x.tenMau?.toLowerCase().split(" ")[0]],
+                }}
+              />
+              {x.tenMau}
             </button>
           ))}
-        </div>
       </div>
-
-      {/* Số lượng và thao tác mua hàng */}
-      <div className="product-information__actions">
-        <div className="quantity-control">
+      {accessories.length > 0 && (
+        <div className="split mt-3" aria-live="polite">
+          <span>
+            {quantity} điện thoại + {accessories.length} phụ kiện
+          </span>
+          <b>Tạm tính {money(quantity * price + extrasTotal)}</b>
+        </div>
+      )}
+      <div className="actions">
+        <div>
           <button
-            type="button"
-            onClick={decreaseQuantity}
+            aria-label="Giảm số lượng"
             disabled={quantity <= 1}
+            onClick={() => setQty(quantity - 1)}
           >
             −
           </button>
-
-          <span>{quantity}</span>
-
+          <input
+            type="text"
+            inputMode="numeric"
+            aria-label="Số lượng sản phẩm"
+            disabled={!(remaining > 0)}
+            value={qty === "" ? "" : quantity}
+            onFocus={(event) => event.target.select()}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (/^\d*$/.test(value)) setQty(value);
+            }}
+            onBlur={() => setQty(quantity)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+              if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                event.preventDefault();
+                setQty(quantity + (event.key === "ArrowUp" ? 1 : -1));
+              }
+            }}
+          />
           <button
-            type="button"
-            onClick={increaseQuantity}
-            disabled={quantity >= (phienBanDuocChon?.soLuongTon ?? 0)}
+            aria-label="Tăng số lượng"
+            disabled={quantity >= remaining}
+            onClick={() => setQty(quantity + 1)}
           >
             +
           </button>
         </div>
-
         <button
-          type="button"
-          className="btn-add-cart"
-          disabled={hetHang}
-          onClick={handleAddToCart}
+          className="primary"
+          disabled={!(remaining > 0)}
+          onClick={addSelectionToCart}
         >
-          {hetHang ? (
-            "Hết hàng"
-          ) : (
-            <>
-              <FaShoppingCart />
-              <span>Thêm vào giỏ hàng</span>
-            </>
-          )}
-        </button>
-
-        <button type="button" className="btn-buy-now" disabled={hetHang}>
-          {hetHang ? "Hết hàng" : "Mua ngay"}
+          <i className="bi bi-cart-plus" /> Thêm vào giỏ hàng
         </button>
       </div>
-
-      {/* Cam kết dịch vụ */}
-      <div className="product-information__benefits">
-        <div>
-          <strong>🚚 Giao hàng toàn quốc</strong>
-          <span>Miễn phí từ 500.000đ</span>
-        </div>
-
-        <div>
-          <strong>🛡️ Bảo hành chính hãng</strong>
-          <span>12 tháng</span>
-        </div>
-
-        <div>
-          <strong>🔄 Đổi trả dễ dàng</strong>
-          <span>Trong 7 ngày</span>
-        </div>
-
-        <div>
-          <strong>🎧 Hỗ trợ 24/7</strong>
-          <span>Hotline: 1900 1234</span>
-        </div>
+      {(added || remaining <= 0) && (
+        <a role="status" href="/cart">
+          {added ||
+            (v.soLuongTon > 0 ? "Đã đạt số lượng tối đa trong giỏ" : "")}
+        </a>
+      )}
+      {!!highlights.length && (
+        <>
+          <b>Điểm nổi bật</b>
+          <div className="pairs">
+            {highlights.map((t, i) => (
+              <div key={i}>
+                <i className="bi bi-check-lg" />
+                {t}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="pairs services">
+        {benefits.map(([icon, title, text]) => (
+          <div key={title}>
+            <i className={"bi bi-" + icon} />
+            <span>
+              <b>{title}</b>
+              <br />
+              {text}
+            </span>
+          </div>
+        ))}
       </div>
     </div>
   );
-};
-
-export default ProductInformation;
+}

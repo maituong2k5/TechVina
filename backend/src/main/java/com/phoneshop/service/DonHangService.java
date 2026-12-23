@@ -1,4 +1,3 @@
-
 package com.phoneshop.service;
 
 import java.math.BigDecimal;
@@ -21,6 +20,7 @@ import com.phoneshop.dto.DatHangRequestDTO;
 import com.phoneshop.dto.DatHangResponseDTO;
 import com.phoneshop.dto.DonHangDetailDTO;
 import com.phoneshop.dto.DonHangSummaryDTO;
+
 import com.phoneshop.entity.ChiTietDonHang;
 import com.phoneshop.entity.DonHang;
 import com.phoneshop.entity.KhachHang;
@@ -29,9 +29,11 @@ import com.phoneshop.entity.PhienBan;
 import com.phoneshop.entity.ThanhToan;
 import com.phoneshop.entity.TonKho;
 import com.phoneshop.entity.TrangThaiDonHang;
+
 import com.phoneshop.repository.ChiTietDonHangRepository;
 import com.phoneshop.repository.DonHangRepository;
 import com.phoneshop.repository.KhachHangRepository;
+import com.phoneshop.repository.AnhRepository;
 import com.phoneshop.repository.PhanBoTonKhoRepository;
 import com.phoneshop.repository.PhienBanRepository;
 import com.phoneshop.repository.ThanhToanRepository;
@@ -39,508 +41,698 @@ import com.phoneshop.repository.TonKhoRepository;
 import com.phoneshop.repository.TrangThaiDonHangRepository;
 
 /**
- * Service xử lý nghiệp vụ đặt hàng và thanh toán COD.
+ * Service xử lý nghiệp vụ đặt hàng,
+ * phân bổ tồn kho và thanh toán COD.
  */
 @Service
 public class DonHangService {
+    private static String checkedText(String value, int limit) {
+        if (value == null || value.isBlank()) return null;
+        if (value.length() > limit) throw new IllegalArgumentException("Thông tin đơn hàng quá dài.");
+        return value.strip();
+    }
+
+
+    private final KhachHangRepository khachHangRepository;
+    private final PhienBanRepository phienBanRepository;
+    private final TonKhoRepository tonKhoRepository;
+    private final DonHangRepository donHangRepository;
+    private final ChiTietDonHangRepository chiTietDonHangRepository;
+    private final ThanhToanRepository thanhToanRepository;
+    private final TrangThaiDonHangRepository trangThaiDonHangRepository;
+    private final GiaBanService giaBanService;
+    private final MaGiamDonService coupons;
+    private final OnlinePaymentService payments;
+    private final AnhRepository images;
+    private final PhanBoTonKhoRepository phanBoTonKhoRepository;
+
+    // Constructor injection.
+    public DonHangService(
+            KhachHangRepository khachHangRepository,
+            PhienBanRepository phienBanRepository,
+            TonKhoRepository tonKhoRepository,
+            DonHangRepository donHangRepository,
+            ChiTietDonHangRepository chiTietDonHangRepository,
+            ThanhToanRepository thanhToanRepository,
+            TrangThaiDonHangRepository trangThaiDonHangRepository,
+            GiaBanService giaBanService,
+            MaGiamDonService coupons,
+            OnlinePaymentService payments,
+            AnhRepository images,
+            PhanBoTonKhoRepository phanBoTonKhoRepository) {
+
+        this.khachHangRepository = khachHangRepository;
+        this.phienBanRepository = phienBanRepository;
+        this.tonKhoRepository = tonKhoRepository;
+        this.donHangRepository = donHangRepository;
+        this.chiTietDonHangRepository = chiTietDonHangRepository;
+        this.thanhToanRepository = thanhToanRepository;
+        this.trangThaiDonHangRepository = trangThaiDonHangRepository;
+        this.giaBanService = giaBanService;
+        this.coupons = coupons;
+        this.payments = payments;
+        this.images = images;
+        this.phanBoTonKhoRepository = phanBoTonKhoRepository;
+    }
+
+    // ==================== ĐẶT HÀNG ====================
+
+    @Transactional
+    public DatHangResponseDTO datHang(
+            DatHangRequestDTO request,
+            String cognitoSub) {
+
+        // Kiểm tra dữ liệu đầu vào.
+        kiemTraDuLieuDatHang(request);
+
+        KhachHang khachHang =
+                layKhachHangHienTai(cognitoSub);
+
+        BigDecimal tongTien = BigDecimal.ZERO;
+
+        // Lưu giá bán của từng phiên bản.
+        Map<Integer, BigDecimal> bangGiaDatHang =
+                new HashMap<>();
+
+        // Lưu phân bổ tồn kho của từng phiên bản.
+        Map<Integer, List<PhanBoTonKho>> bangPhanBoTonKho =
+                new HashMap<>();
+
+        List<ChiTietDatHangRequestDTO> danhSachSanPham =
+                new ArrayList<>(request.getDanhSachSanPham());
+
+        // Sắp xếp để khóa tồn kho nhất quán.
+        danhSachSanPham.sort(
+                Comparator.comparing(
+                        ChiTietDatHangRequestDTO::getMaPB));
+
+        for (ChiTietDatHangRequestDTO item : danhSachSanPham) {
+
+            PhienBan phienBan = layPhienBan(item.getMaPB());
+
+            // Khóa và kiểm tra tồn kho.
+            List<TonKho> danhSachTonKho =
+                    khoaVaKiemTraTonKho(
+                            item.getMaPB(),
+                            item.getSoLuong());
+
+            // Kiểm tra trạng thái kinh doanh của sản phẩm.
+            if (phienBan.getSanPham() == null
+                    || !Boolean.TRUE.equals(
+                            phienBan.getSanPham().getTrangThai())) {
+
+                throw new IllegalArgumentException(
+                        "Sản phẩm đã ngừng kinh doanh: "
+                                + item.getMaPB());
+            }
+
+            // Lấy giá gốc tại Backend.
+            BigDecimal giaGoc =
+                    giaBanService.layGiaGoc(item.getMaPB());
+
+            if (giaGoc == null
+                    || giaGoc.compareTo(BigDecimal.ZERO) <= 0) {
+
+                throw new IllegalArgumentException(
+                        "Phiên bản sản phẩm chưa có giá bán hợp lệ: "
+                                + item.getMaPB());
+            }
+
+            // Tính giá sau khuyến mãi tại Backend.
+            BigDecimal giaSauGiam =
+                    giaBanService.tinhGiaSauGiam(
+                            item.getMaPB(),
+                            giaGoc,
+                            LocalDateTime.now());
+
+            if (giaSauGiam == null
+                    || giaSauGiam.compareTo(BigDecimal.ZERO) <= 0
+                    || giaSauGiam.compareTo(giaGoc) > 0) {
+
+                throw new IllegalStateException(
+                        "Giá bán sau khuyến mãi không hợp lệ. "
+                                + "Phiên bản: " + item.getMaPB());
+            }
 
-	private final KhachHangRepository khachHangRepository;
-	private final PhienBanRepository phienBanRepository;
-	private final TonKhoRepository tonKhoRepository;
-	private final DonHangRepository donHangRepository;
-	private final ChiTietDonHangRepository chiTietDonHangRepository;
-	private final ThanhToanRepository thanhToanRepository;
-	private final TrangThaiDonHangRepository trangThaiDonHangRepository;
-	private final GiaBanService giaBanService;
-	private final PhanBoTonKhoRepository phanBoTonKhoRepository;
+            bangGiaDatHang.put(
+                    item.getMaPB(),
+                    giaSauGiam);
 
-	public DonHangService(KhachHangRepository khachHangRepository, PhienBanRepository phienBanRepository,
-			TonKhoRepository tonKhoRepository, DonHangRepository donHangRepository,
-			ChiTietDonHangRepository chiTietDonHangRepository, ThanhToanRepository thanhToanRepository,
-			TrangThaiDonHangRepository trangThaiDonHangRepository, GiaBanService giaBanService,
-			PhanBoTonKhoRepository phanBoTonKhoRepository) {
+            // Tính thành tiền.
+            BigDecimal thanhTien = giaSauGiam.multiply(
+                    BigDecimal.valueOf(item.getSoLuong()));
 
-		this.khachHangRepository = khachHangRepository;
-		this.phienBanRepository = phienBanRepository;
-		this.tonKhoRepository = tonKhoRepository;
-		this.donHangRepository = donHangRepository;
-		this.chiTietDonHangRepository = chiTietDonHangRepository;
-		this.thanhToanRepository = thanhToanRepository;
-		this.trangThaiDonHangRepository = trangThaiDonHangRepository;
-		this.giaBanService = giaBanService;
-		this.phanBoTonKhoRepository = phanBoTonKhoRepository;
-	}
+            if (thanhTien.compareTo(BigDecimal.ZERO) < 0) {
+
+                throw new IllegalStateException(
+                        "Thành tiền sản phẩm không hợp lệ");
+            }
+
+            tongTien = tongTien.add(thanhTien);
+
+            // Trừ tồn kho và ghi nhận số lượng lấy từ từng kho.
+            List<PhanBoTonKho> danhSachPhanBo =
+                    truTonKho(
+                            danhSachTonKho,
+                            item.getSoLuong());
+
+            bangPhanBoTonKho.put(
+                    item.getMaPB(),
+                    danhSachPhanBo);
+        }
+
+        var discount = coupons.calculate(request.getMaUuDai(), tongTien);
+        if (discount.error() != null) throw new IllegalArgumentException(discount.error());
+        tongTien = tongTien.subtract(discount.amount());
+        if (request.getTongDuKien() != null && tongTien.compareTo(request.getTongDuKien()) != 0)
+            throw new IllegalArgumentException("Tổng tiền đã thay đổi. Vui lòng kiểm tra lại giỏ hàng.");
+
+        if (tongTien.compareTo(BigDecimal.ZERO) <= 0) {
+
+            throw new IllegalStateException(
+                    "Tổng tiền đơn hàng phải lớn hơn 0");
+        }
+
+        // Tạo và lưu đơn hàng.
+        DonHang donHang =
+                taoDonHang(request, khachHang, tongTien);
+
+        donHang = donHangRepository.saveAndFlush(donHang);
+        coupons.save(donHang.getMaDH(), discount);
+
+        // Lưu chi tiết đơn hàng và phân bổ tồn kho.
+        for (ChiTietDatHangRequestDTO item : danhSachSanPham) {
+
+            BigDecimal donGia =
+                    bangGiaDatHang.get(item.getMaPB());
+
+            if (donGia == null) {
+
+                throw new IllegalStateException(
+                        "Không tìm thấy giá đặt hàng của phiên bản: "
+                                + item.getMaPB());
+            }
+
+            PhienBan phienBan =
+                    layPhienBan(item.getMaPB());
+
+            // Lưu chi tiết đơn hàng.
+            ChiTietDonHang chiTiet =
+                    luuChiTietDonHang(
+                            donHang,
+                            phienBan,
+                            item.getSoLuong(),
+                            donGia);
+
+            // Lấy phân bổ đã ghi nhận khi trừ tồn.
+            List<PhanBoTonKho> danhSachPhanBo =
+                    bangPhanBoTonKho.get(item.getMaPB());
+
+            if (danhSachPhanBo == null
+                    || danhSachPhanBo.isEmpty()) {
+
+                throw new IllegalStateException(
+                        "Không tìm thấy phân bổ tồn kho của phiên bản: "
+                                + item.getMaPB());
+            }
+
+            // Kiểm tra tổng số lượng phân bổ.
+            int tongSoLuongPhanBo = danhSachPhanBo.stream()
+                    .mapToInt(PhanBoTonKho::getSoLuong)
+                    .sum();
+
+            if (tongSoLuongPhanBo != item.getSoLuong()) {
+
+                throw new IllegalStateException(
+                        "Số lượng phân bổ tồn kho không hợp lệ");
+            }
+
+            // Liên kết với chi tiết đơn hàng.
+            for (PhanBoTonKho phanBo : danhSachPhanBo) {
+
+                phanBo.setChiTietDonHang(chiTiet);
+            }
+
+            // Lưu toàn bộ phân bổ.
+            phanBoTonKhoRepository.saveAll(danhSachPhanBo);
+        }
+
+        String method = request.getPhuongThucThanhToan();
+        payments.register(donHang.getMaDH(),method,tongTien);
+        luuThanhToan(donHang, tongTien,method);
+
+        return new DatHangResponseDTO(
+                donHang.getMaDH(),
+                donHang.getTongTien(),
+                donHang.getTrangThaiDonHang().getTenTrangThai(),
+                method,
+                "CHUA_THANH_TOAN",
+                donHang.getNgayDat());
+    }
+
+    // ==================== DANH SÁCH ĐƠN HÀNG ====================
+
+    @Transactional(readOnly = true)
+    public List<DonHangSummaryDTO> layDanhSachDonHang(
+            String cognitoSub) {
+
+        KhachHang khachHang =
+                layKhachHangHienTai(cognitoSub);
+
+        List<DonHang> danhSachDonHang =
+                donHangRepository
+                        .findByKhachHang_MaKHOrderByNgayDatDescMaDHDesc(
+                                khachHang.getMaKH());
+
+        // Chỉ truyền mã đơn của khách đã xác thực. Cả danh sách dùng chung hai truy vấn
+        // lấy dòng sản phẩm và ảnh, thay vì gọi lại cho từng đơn và từng phiên bản.
+        var items = orderItems(danhSachDonHang.stream().map(DonHang::getMaDH).toList());
+        return danhSachDonHang.stream()
+                .map(donHang -> {
+                    var summary = new DonHangSummaryDTO(
+                        donHang.getMaDH(),
+                        donHang.getTrangThaiDonHang()
+                                .getTenTrangThai(),
+                        donHang.getTongTien(),
+                        donHang.getNgayDat());
+                    summary.setDanhSachSanPham(items.getOrDefault(donHang.getMaDH(), List.of()));
+                    return summary;
+                })
+                .toList();
+    }
+
+    // ==================== CHI TIẾT ĐƠN HÀNG ====================
+
+    @Transactional(readOnly = true)
+    public DonHangDetailDTO layChiTietDonHang(
+            Integer maDH,
+            String cognitoSub) {
+
+        KhachHang khachHang =
+                layKhachHangHienTai(cognitoSub);
+
+        DonHang donHang = donHangRepository.findById(maDH)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Không tìm thấy đơn hàng"));
+
+        // Kiểm tra quyền sở hữu đơn hàng.
+        if (!donHang.getKhachHang().getMaKH()
+                .equals(khachHang.getMaKH())) {
+
+            throw new AccessDeniedException(
+                    "Bạn không có quyền xem đơn hàng này");
+        }
+
+        var danhSachSanPham = orderItems(List.of(maDH)).getOrDefault(maDH, List.of());
+
+        return new DonHangDetailDTO(
+                donHang.getMaDH(),
+                donHang.getTrangThaiDonHang().getTenTrangThai(),
+                donHang.getNgayDat(),
+                donHang.getHoTenNguoiNhan(),
+                donHang.getEmailNhanHang(),
+                donHang.getSoDienThoaiNguoiNhan(),
+                donHang.getTinhThanh(),
+                donHang.getQuanHuyen(),
+                donHang.getPhuongXa(),
+                donHang.getDiaChiChiTiet(),
+                donHang.getTongTien(),
+                danhSachSanPham);
+    }
+
+    // ==================== KIỂM TRA DỮ LIỆU ====================
+
+    private void kiemTraDuLieuDatHang(
+            DatHangRequestDTO request) {
+
+        if (request == null) {
+
+            throw new IllegalArgumentException(
+                    "Thông tin đặt hàng không được để trống");
+        }
+
+        if (request.getHoTenNguoiNhan() == null
+                || request.getHoTenNguoiNhan().isBlank()) {
+
+            throw new IllegalArgumentException(
+                    "Vui lòng nhập họ tên người nhận");
+        }
+
+        if (request.getSoDienThoaiNguoiNhan() == null
+                || !request.getSoDienThoaiNguoiNhan()
+                        .matches("^0[0-9]{9}$")) {
+
+            throw new IllegalArgumentException(
+                    "Số điện thoại người nhận không hợp lệ");
+        }
+
+        String loaiDiaChi = request.getLoaiDiaChi();
+
+        if (!"NEW".equals(loaiDiaChi)
+                && !"OLD".equals(loaiDiaChi)) {
+
+            throw new IllegalArgumentException(
+                    "Loại địa chỉ giao hàng không hợp lệ");
+        }
+
+        if (request.getTinhThanh() == null
+                || request.getTinhThanh().isBlank()
+                || request.getPhuongXa() == null
+                || request.getPhuongXa().isBlank()
+                || request.getDiaChiChiTiet() == null
+                || request.getDiaChiChiTiet().isBlank()) {
+
+            throw new IllegalArgumentException(
+                    "Vui lòng nhập đầy đủ địa chỉ giao hàng");
+        }
+
+        if ("OLD".equals(loaiDiaChi)
+                && (request.getQuanHuyen() == null
+                        || request.getQuanHuyen().isBlank())) {
+
+            throw new IllegalArgumentException(
+                    "Vui lòng chọn Quận/Huyện "
+                            + "đối với địa chỉ trước sáp nhập");
+        }
+
+        if (request.getHoTenNguoiNhan().trim().length() > 100
+                || request.getTinhThanh().trim().length() > 100
+                || (request.getQuanHuyen() != null
+                        && request.getQuanHuyen().trim().length() > 100)
+                || request.getPhuongXa().trim().length() > 100
+                || request.getDiaChiChiTiet().trim().length() > 255) {
+
+            throw new IllegalArgumentException(
+                    "Thông tin người nhận hoặc địa chỉ "
+                            + "vượt quá độ dài cho phép");
+        }
 
-	/**
-	 * Xử lý yêu cầu đặt hàng COD. Xác định khách hàng từ Cognito Sub đã xác thực.
-	 */
-	@Transactional
-	public DatHangResponseDTO datHang(DatHangRequestDTO request, String cognitoSub) {
+        if (request.getDanhSachSanPham() == null
+                || request.getDanhSachSanPham().isEmpty()) {
+
+            throw new IllegalArgumentException(
+                    "Đơn hàng phải có ít nhất một sản phẩm");
+        }
 
-		// Kiểm tra thông tin đặt hàng.
-		kiemTraDuLieuDatHang(request);
+        Set<Integer> danhSachMaPB = new HashSet<>();
 
-		// Xác định khách hàng đang hoạt động.
-		KhachHang khachHang = layKhachHangHienTai(cognitoSub);
+        for (ChiTietDatHangRequestDTO item :
+                request.getDanhSachSanPham()) {
 
-		// Tổng tiền của toàn bộ đơn hàng.
-		BigDecimal tongTien = BigDecimal.ZERO;
+            if (item == null
+                    || item.getMaPB() == null
+                    || item.getSoLuong() == null
+                    || item.getSoLuong() <= 0) {
 
-		// Lưu giá sau khuyến mãi của từng phiên bản trong đơn hàng.
-		Map<Integer, BigDecimal> bangGiaDatHang = new HashMap<>();
+                throw new IllegalArgumentException(
+                        "Thông tin phiên bản hoặc số lượng không hợp lệ");
+            }
 
-		// Lưu phân bổ tồn kho theo mã phiên bản sản phẩm.
-		Map<Integer, List<PhanBoTonKho>> bangPhanBoTonKho = new HashMap<>();
+            if (!danhSachMaPB.add(item.getMaPB())) {
 
-		// Sắp xếp phiên bản theo maPB để khóa tồn kho nhất quán.
-		List<ChiTietDatHangRequestDTO> danhSachSanPham = new ArrayList<>(request.getDanhSachSanPham());
+                throw new IllegalArgumentException(
+                        "Phiên bản sản phẩm bị trùng trong đơn hàng: "
+                                + item.getMaPB());
+            }
+        }
+    }
 
-		danhSachSanPham.sort(Comparator.comparing(ChiTietDatHangRequestDTO::getMaPB));
+    // ==================== XÁC ĐỊNH KHÁCH HÀNG ====================
 
-		// Kiểm tra tất cả phiên bản sản phẩm trong đơn hàng.
-		for (ChiTietDatHangRequestDTO item : danhSachSanPham) {
+    private KhachHang layKhachHangHienTai(
+            String cognitoSub) {
 
-			PhienBan phienBan = layPhienBan(item.getMaPB());
+        if (cognitoSub == null || cognitoSub.isBlank()) {
 
-			// Khóa và kiểm tra tồn kho trước khi tính giá đặt hàng.
-			List<TonKho> danhSachTonKho = khoaVaKiemTraTonKho(item.getMaPB(), item.getSoLuong());
+            throw new AccessDeniedException(
+                    "Không xác định được danh tính khách hàng");
+        }
 
-			if (phienBan.getSanPham() == null || !Boolean.TRUE.equals(phienBan.getSanPham().getTrangThai())) {
+        return khachHangRepository
+                .findByCognitoSubAndTrangThai(cognitoSub, true)
+                .orElseThrow(() -> new AccessDeniedException(
+                        "Tài khoản khách hàng chưa được liên kết "
+                                + "hoặc đã bị khóa"));
+    }
 
-				throw new IllegalArgumentException("Sản phẩm đã ngừng kinh doanh: " + item.getMaPB());
-			}
+    // ==================== TÌM PHIÊN BẢN ====================
 
-			// Lấy giá gốc hiện tại từ MySQL.
-			BigDecimal giaGoc = giaBanService.layGiaGoc(item.getMaPB());
+    private PhienBan layPhienBan(Integer maPB) {
 
-			if (giaGoc == null || giaGoc.compareTo(BigDecimal.ZERO) <= 0) {
-				throw new IllegalArgumentException("Phiên bản sản phẩm chưa có giá bán hợp lệ: " + item.getMaPB());
-			}
+        if (maPB == null || maPB <= 0) {
 
-			// Tính lại giá sau khuyến mãi tại Backend.
-			BigDecimal giaSauGiam = giaBanService.tinhGiaSauGiam(item.getMaPB(), giaGoc, LocalDateTime.now());
+            throw new IllegalArgumentException(
+                    "Mã phiên bản sản phẩm không hợp lệ");
+        }
 
-			if (giaSauGiam == null || giaSauGiam.compareTo(BigDecimal.ZERO) <= 0 || giaSauGiam.compareTo(giaGoc) > 0) {
+        return phienBanRepository.findById(maPB)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Không tìm thấy phiên bản sản phẩm: " + maPB));
+    }
 
-				throw new IllegalStateException("Giá bán sau khuyến mãi phải lớn hơn 0 "
-						+ "và không vượt quá giá gốc. Phiên bản: " + item.getMaPB());
-			}
+    // ==================== KIỂM TRA TỒN KHO ====================
 
-			// Ghi nhận giá thực tế tại thời điểm xử lý đơn hàng.
-			bangGiaDatHang.put(item.getMaPB(), giaSauGiam);
+    private List<TonKho> khoaVaKiemTraTonKho(
+            Integer maPB,
+            Integer soLuongDat) {
 
-			/**
-			 * Tính thành tiền của phiên bản sản phẩm. Sử dụng giá sau khuyến mãi do Backend
-			 * tính lại.
-			 */
-			BigDecimal thanhTien = giaSauGiam.multiply(BigDecimal.valueOf(item.getSoLuong()));
+        if (maPB == null
+                || soLuongDat == null
+                || soLuongDat <= 0) {
 
-			if (thanhTien.compareTo(BigDecimal.ZERO) < 0) {
-				throw new IllegalStateException("Thành tiền sản phẩm không hợp lệ: " + item.getMaPB());
-			}
+            throw new IllegalArgumentException(
+                    "Thông tin kiểm tra tồn kho không hợp lệ");
+        }
 
-			// Cộng thành tiền của sản phẩm vào tổng đơn hàng.
-			tongTien = tongTien.add(thanhTien);
+        List<TonKho> danhSachTonKho =
+                tonKhoRepository.findByMaPBForUpdate(maPB);
 
-			// Trừ tồn kho và ghi nhận phân bổ từ từng kho.
-			List<PhanBoTonKho> danhSachPhanBo = truTonKho(danhSachTonKho, item.getSoLuong());
+        long tongSoLuongTon = 0;
 
-			// Lưu tạm phân bổ theo mã phiên bản.
-			bangPhanBoTonKho.put(item.getMaPB(), danhSachPhanBo);
-		}
+        for (TonKho tonKho : danhSachTonKho) {
 
-		if (tongTien.compareTo(BigDecimal.ZERO) <= 0) {
-			throw new IllegalStateException("Tổng tiền đơn hàng phải lớn hơn 0");
-		}
+            Integer soLuongTon = tonKho.getSoLuongTon();
 
-		// Khởi tạo đơn hàng COD với trạng thái Chờ xác nhận.
-		DonHang donHang = taoDonHang(request, khachHang, tongTien);
+            if (soLuongTon == null || soLuongTon < 0) {
 
-		// Lưu đơn hàng vào MySQL.
-		donHang = donHangRepository.save(donHang);
+                throw new IllegalStateException(
+                        "Dữ liệu tồn kho không hợp lệ: " + maPB);
+            }
 
-		// Lưu chi tiết từng sản phẩm thuộc đơn hàng.
-		for (ChiTietDatHangRequestDTO item : danhSachSanPham) {
-
-			// Lấy giá sau khuyến mãi đã tính trước đó.
-			BigDecimal donGia = bangGiaDatHang.get(item.getMaPB());
-
-			if (donGia == null) {
-				throw new IllegalStateException("Không tìm thấy giá đặt hàng của phiên bản: " + item.getMaPB());
-			}
-
-			// Lấy phiên bản sản phẩm.
-			PhienBan phienBan = layPhienBan(item.getMaPB());
-
-			// Lưu và lấy chi tiết đơn hàng vừa tạo.
-			ChiTietDonHang chiTiet = luuChiTietDonHang(donHang, phienBan, item.getSoLuong(), donGia);
-
-			// Lấy danh sách phân bổ của phiên bản sản phẩm.
-			List<PhanBoTonKho> danhSachPhanBo = bangPhanBoTonKho.get(item.getMaPB());
-
-			// Kiểm tra dữ liệu phân bổ tồn kho.
-			if (danhSachPhanBo == null || danhSachPhanBo.isEmpty()) {
-
-				throw new IllegalStateException("Không tìm thấy phân bổ tồn kho của phiên bản: " + item.getMaPB());
-			}
+            tongSoLuongTon += soLuongTon;
+        }
 
-			// Kiểm tra tổng số lượng đã phân bổ.
-			int tongSoLuongPhanBo = danhSachPhanBo.stream().mapToInt(PhanBoTonKho::getSoLuong).sum();
-
-			if (tongSoLuongPhanBo != item.getSoLuong()) {
-				throw new IllegalStateException("Số lượng phân bổ tồn kho không hợp lệ");
-			}
-
-			// Liên kết phân bổ với chi tiết đơn hàng.
-			for (PhanBoTonKho phanBo : danhSachPhanBo) {
-				phanBo.setChiTietDonHang(chiTiet);
-			}
-
-			// Lưu toàn bộ phân bổ vào MySQL.
-			phanBoTonKhoRepository.saveAll(danhSachPhanBo);
-		}
-
-		// Lưu thông tin thanh toán COD cho đơn hàng.
-		luuThanhToanCOD(donHang, tongTien);
-
-		// Trả về thông tin đơn hàng sau khi xử lý thành công.
-		return new DatHangResponseDTO(donHang.getMaDH(), donHang.getTongTien(),
-				donHang.getTrangThaiDonHang().getTenTrangThai(), "COD", "CHUA_THANH_TOAN", donHang.getNgayDat());
-
-	}
-
-	/**
-	 * Lấy danh sách đơn hàng của khách hàng đang đăng nhập. Khách hàng được xác
-	 * định từ Cognito Sub đã xác thực.
-	 */
-	@Transactional(readOnly = true)
-	public List<DonHangSummaryDTO> layDanhSachDonHang(String cognitoSub) {
+        if (tongSoLuongTon < soLuongDat) {
 
-		// Xác định khách hàng từ Cognito.
-		KhachHang khachHang = layKhachHangHienTai(cognitoSub);
+            throw new IllegalArgumentException(
+                    "Không đủ tồn kho cho phiên bản: "
+                            + maPB
+                            + ". Còn lại: " + tongSoLuongTon);
+        }
 
-		// Chỉ lấy những đơn hàng thuộc khách hàng này.
-		List<DonHang> danhSachDonHang = donHangRepository
-				.findByKhachHang_MaKHOrderByNgayDatDescMaDHDesc(khachHang.getMaKH());
+        return danhSachTonKho;
+    }
 
-		// Chuyển Entity thành DTO trước khi trả về Frontend.
-		return danhSachDonHang.stream()
-				.map(donHang -> new DonHangSummaryDTO(donHang.getMaDH(),
-						donHang.getTrangThaiDonHang().getTenTrangThai(), donHang.getTongTien(), donHang.getNgayDat()))
-				.toList();
-	}
+    // ==================== TRỪ VÀ PHÂN BỔ TỒN KHO ====================
 
-	/**
-	 * Lấy chi tiết đơn hàng của khách hàng đang đăng nhập. Chỉ cho phép xem đơn
-	 * hàng thuộc chính khách hàng đó.
-	 */
-	@Transactional(readOnly = true)
-	public DonHangDetailDTO layChiTietDonHang(Integer maDH, String cognitoSub) {
-
-		// Xác định khách hàng từ Cognito.
-		KhachHang khachHang = layKhachHangHienTai(cognitoSub);
+    private List<PhanBoTonKho> truTonKho(
+            List<TonKho> danhSachTonKho,
+            Integer soLuongDat) {
 
-		// Tìm đơn hàng trong MySQL.
-		DonHang donHang = donHangRepository.findById(maDH)
-				.orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn hàng"));
+        if (danhSachTonKho == null
+                || soLuongDat == null
+                || soLuongDat <= 0) {
 
-		// Kiểm tra đơn hàng có thuộc khách hàng đang đăng nhập không.
-		if (!donHang.getKhachHang().getMaKH().equals(khachHang.getMaKH())) {
-			throw new org.springframework.security.access.AccessDeniedException("Bạn không có quyền xem đơn hàng này");
-		}
-
-		// Lấy danh sách sản phẩm trong đơn hàng.
-		List<ChiTietDonHangResponseDTO> danhSachSanPham = chiTietDonHangRepository
-				.findByDonHang_MaDHOrderByMaCTDHAsc(maDH).stream()
-				.map(chiTiet -> new ChiTietDonHangResponseDTO(chiTiet.getPhienBan().getMaPB(),
-						chiTiet.getPhienBan().getSanPham().getTenSP(), chiTiet.getSoLuong(), chiTiet.getDonGia(),
-						chiTiet.getThanhTien()))
-				.toList();
-
-		// Trả về thông tin đơn hàng và danh sách sản phẩm.
-		return new DonHangDetailDTO(donHang.getMaDH(), donHang.getTrangThaiDonHang().getTenTrangThai(),
-				donHang.getNgayDat(), donHang.getHoTenNguoiNhan(), donHang.getSoDienThoaiNguoiNhan(),
-				donHang.getTinhThanh(), donHang.getQuanHuyen(), donHang.getPhuongXa(), donHang.getDiaChiChiTiet(),
-				donHang.getTongTien(), danhSachSanPham);
-	}
+            throw new IllegalArgumentException(
+                    "Thông tin trừ tồn kho không hợp lệ");
+        }
 
-	/**
-	 * Kiểm tra thông tin đặt hàng trước khi xử lý.
-	 */
-	private void kiemTraDuLieuDatHang(DatHangRequestDTO request) {
+        List<PhanBoTonKho> danhSachPhanBo =
+                new ArrayList<>();
 
-		if (request == null) {
-			throw new IllegalArgumentException("Thông tin đặt hàng không được để trống");
-		}
+        int soLuongConPhaiTru = soLuongDat;
 
-		if (request.getHoTenNguoiNhan() == null || request.getHoTenNguoiNhan().isBlank()) {
-			throw new IllegalArgumentException("Vui lòng nhập họ tên người nhận");
-		}
+        for (TonKho tonKho : danhSachTonKho) {
 
-		if (request.getSoDienThoaiNguoiNhan() == null || !request.getSoDienThoaiNguoiNhan().matches("^0[0-9]{9}$")) {
-			throw new IllegalArgumentException("Số điện thoại người nhận không hợp lệ");
-		}
+            if (soLuongConPhaiTru == 0) {
+                break;
+            }
 
-		String loaiDiaChi = request.getLoaiDiaChi();
+            int soLuongHienTai =
+                    tonKho.getSoLuongTon();
 
-		if (!"NEW".equals(loaiDiaChi) && !"OLD".equals(loaiDiaChi)) {
-			throw new IllegalArgumentException("Loại địa chỉ giao hàng không hợp lệ");
-		}
+            int soLuongTru = Math.min(
+                    soLuongHienTai,
+                    soLuongConPhaiTru);
 
-		if (request.getTinhThanh() == null || request.getTinhThanh().isBlank() || request.getPhuongXa() == null
-				|| request.getPhuongXa().isBlank() || request.getDiaChiChiTiet() == null
-				|| request.getDiaChiChiTiet().isBlank()) {
-			throw new IllegalArgumentException("Vui lòng nhập đầy đủ địa chỉ giao hàng");
-		}
+            // Bỏ qua kho không còn sản phẩm.
+            if (soLuongTru <= 0) {
+                continue;
+            }
 
-		if ("OLD".equals(loaiDiaChi) && (request.getQuanHuyen() == null || request.getQuanHuyen().isBlank())) {
-			throw new IllegalArgumentException("Vui lòng chọn Quận/Huyện đối với địa chỉ trước sáp nhập");
-		}
+            // Trừ tồn kho.
+            tonKho.setSoLuongTon(
+                    soLuongHienTai - soLuongTru);
 
-		if (request.getHoTenNguoiNhan().trim().length() > 100 || request.getTinhThanh().trim().length() > 100
-				|| (request.getQuanHuyen() != null && request.getQuanHuyen().trim().length() > 100)
-				|| request.getPhuongXa().trim().length() > 100 || request.getDiaChiChiTiet().trim().length() > 255) {
+            tonKhoRepository.save(tonKho);
 
-			throw new IllegalArgumentException("Thông tin người nhận hoặc địa chỉ vượt quá độ dài cho phép");
-		}
+            // Ghi nhận lượng hàng đã lấy từ kho.
+            PhanBoTonKho phanBo =
+                    new PhanBoTonKho();
 
-		if (request.getDanhSachSanPham() == null || request.getDanhSachSanPham().isEmpty()) {
-			throw new IllegalArgumentException("Đơn hàng phải có ít nhất một sản phẩm");
-		}
+            phanBo.setTonKho(tonKho);
+            phanBo.setSoLuong(soLuongTru);
 
-		Set<Integer> danhSachMaPB = new HashSet<>();
+            danhSachPhanBo.add(phanBo);
 
-		for (ChiTietDatHangRequestDTO item : request.getDanhSachSanPham()) {
+            soLuongConPhaiTru -= soLuongTru;
+        }
 
-			if (item == null || item.getMaPB() == null || item.getSoLuong() == null || item.getSoLuong() <= 0) {
-				throw new IllegalArgumentException("Thông tin phiên bản hoặc số lượng không hợp lệ");
-			}
+        if (soLuongConPhaiTru > 0) {
 
-			if (!danhSachMaPB.add(item.getMaPB())) {
-				throw new IllegalArgumentException("Phiên bản sản phẩm bị trùng trong đơn hàng: " + item.getMaPB());
-			}
-		}
+            throw new IllegalStateException(
+                    "Không thể trừ đủ số lượng tồn kho");
+        }
 
-	}
+        return danhSachPhanBo;
+    }
 
-	/**
-	 * Xác định khách hàng đang hoạt động từ Cognito Sub đã được Spring Security xác
-	 * thực.
-	 */
-	private KhachHang layKhachHangHienTai(String cognitoSub) {
+    // ==================== TẠO ĐƠN HÀNG ====================
 
-		if (cognitoSub == null || cognitoSub.isBlank()) {
-			throw new AccessDeniedException("Không xác định được danh tính khách hàng");
-		}
+    private DonHang taoDonHang(
+            DatHangRequestDTO request,
+            KhachHang khachHang,
+            BigDecimal tongTien) {
 
-		return khachHangRepository.findByCognitoSubAndTrangThai(cognitoSub, true).orElseThrow(
-				() -> new AccessDeniedException("Tài khoản khách hàng chưa được liên kết hoặc đã bị khóa"));
-	}
+        TrangThaiDonHang trangThai =
+                trangThaiDonHangRepository
+                        .findByTenTrangThai("Chờ xác nhận")
+                        .orElseThrow(() -> new IllegalStateException(
+                                "Không tìm thấy trạng thái Chờ xác nhận"));
 
-	/**
-	 * Kiểm tra phiên bản sản phẩm có tồn tại trong MySQL.
-	 */
-	private PhienBan layPhienBan(Integer maPB) {
+        DonHang donHang = new DonHang();
 
-		if (maPB == null || maPB <= 0) {
-			throw new IllegalArgumentException("Mã phiên bản sản phẩm không hợp lệ");
-		}
+        donHang.setKhachHang(khachHang);
+        donHang.setTrangThaiDonHang(trangThai);
 
-		return phienBanRepository.findById(maPB)
-				.orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiên bản sản phẩm: " + maPB));
-	}
+        donHang.setHoTenNguoiNhan(
+                request.getHoTenNguoiNhan().trim());
 
-	/**
-	 * Khóa và kiểm tra tồn kho của một phiên bản sản phẩm. Chỉ được gọi trong
-	 * transaction đang hoạt động.
-	 */
-	private List<TonKho> khoaVaKiemTraTonKho(Integer maPB, Integer soLuongDat) {
+        donHang.setSoDienThoaiNguoiNhan(
+                request.getSoDienThoaiNguoiNhan().trim());
 
-		if (maPB == null || soLuongDat == null || soLuongDat <= 0) {
-			throw new IllegalArgumentException("Thông tin kiểm tra tồn kho không hợp lệ");
-		}
+        donHang.setTinhThanh(
+                request.getTinhThanh().trim());
 
-		// Khóa các bản ghi tồn kho của phiên bản sản phẩm.
-		List<TonKho> danhSachTonKho = tonKhoRepository.findByMaPBForUpdate(maPB);
+        donHang.setQuanHuyen(
+                "OLD".equals(request.getLoaiDiaChi())
+                        ? request.getQuanHuyen().trim()
+                        : null);
 
-		long tongSoLuongTon = 0;
+        donHang.setPhuongXa(
+                request.getPhuongXa().trim());
 
-		for (TonKho tonKho : danhSachTonKho) {
-			Integer soLuongTon = tonKho.getSoLuongTon();
+        donHang.setDiaChiChiTiet(
+                request.getDiaChiChiTiet().trim());
 
-			if (soLuongTon == null || soLuongTon < 0) {
-				throw new IllegalStateException("Dữ liệu tồn kho không hợp lệ: " + maPB);
-			}
-
-			tongSoLuongTon += soLuongTon;
-		}
-
-		if (tongSoLuongTon < soLuongDat) {
-			throw new IllegalArgumentException(
-					"Không đủ tồn kho cho phiên bản: " + maPB + ". Còn lại: " + tongSoLuongTon);
-		}
-
-		return danhSachTonKho;
-	}
-
-	/**
-	 * Trừ tồn kho và ghi nhận số lượng đã trừ từ từng bản ghi tồn kho.
-	 *
-	 * Chỉ gọi trong transaction đặt hàng.
-	 */
-	private List<PhanBoTonKho> truTonKho(List<TonKho> danhSachTonKho, Integer soLuongDat) {
-
-		if (danhSachTonKho == null || soLuongDat == null || soLuongDat <= 0) {
-
-			throw new IllegalArgumentException("Thông tin trừ tồn kho không hợp lệ");
-		}
-
-		List<PhanBoTonKho> danhSachPhanBo = new ArrayList<>();
-
-		int soLuongConPhaiTru = soLuongDat;
-
-		for (TonKho tonKho : danhSachTonKho) {
-
-			if (soLuongConPhaiTru == 0) {
-				break;
-			}
-
-			int soLuongHienTai = tonKho.getSoLuongTon();
-
-			int soLuongTru = Math.min(soLuongHienTai, soLuongConPhaiTru);
-
-			// Bỏ qua kho không còn sản phẩm.
-			if (soLuongTru <= 0) {
-				continue;
-			}
-
-			// Cập nhật số lượng tồn kho.
-			tonKho.setSoLuongTon(soLuongHienTai - soLuongTru);
-
-			tonKhoRepository.save(tonKho);
-
-			// Ghi nhận thông tin phân bổ.
-			PhanBoTonKho phanBo = new PhanBoTonKho();
-
-			phanBo.setTonKho(tonKho);
-			phanBo.setSoLuong(soLuongTru);
-
-			danhSachPhanBo.add(phanBo);
-
-			soLuongConPhaiTru -= soLuongTru;
-		}
-
-		if (soLuongConPhaiTru > 0) {
-			throw new IllegalStateException("Không thể trừ đủ số lượng tồn kho");
-		}
-
-		return danhSachPhanBo;
-	}
-
-	/**
-	 * Khởi tạo đơn hàng COD với trạng thái Chờ xác nhận. Chưa lưu đơn hàng vào
-	 * MySQL.
-	 */
-	private DonHang taoDonHang(DatHangRequestDTO request, KhachHang khachHang, BigDecimal tongTien) {
-
-		// Lấy trạng thái đơn hàng từ MySQL.
-		TrangThaiDonHang trangThai = trangThaiDonHangRepository.findByTenTrangThai("Chờ xác nhận")
-				.orElseThrow(() -> new IllegalStateException("Không tìm thấy trạng thái Chờ xác nhận"));
-
-		DonHang donHang = new DonHang();
-
-		// Liên kết đơn hàng với khách hàng đã xác thực.
-		donHang.setKhachHang(khachHang);
-		donHang.setTrangThaiDonHang(trangThai);
-
-		// Lưu thông tin người nhận tại thời điểm đặt hàng.
-		donHang.setHoTenNguoiNhan(request.getHoTenNguoiNhan().trim());
-
-		donHang.setSoDienThoaiNguoiNhan(request.getSoDienThoaiNguoiNhan().trim());
-
-		// Lưu địa chỉ giao hàng.
-		donHang.setTinhThanh(request.getTinhThanh().trim());
-
-		donHang.setQuanHuyen("OLD".equals(request.getLoaiDiaChi()) ? request.getQuanHuyen().trim() : null);
-
-		donHang.setPhuongXa(request.getPhuongXa().trim());
-		donHang.setDiaChiChiTiet(request.getDiaChiChiTiet().trim());
-
-		// Lưu tổng tiền do Backend tính toán.
-		donHang.setTongTien(tongTien);
-
-		// Thời điểm khách hàng đặt hàng.
-		donHang.setNgayDat(LocalDateTime.now());
-
-		return donHang;
-	}
-
-	/**
-	 * Lưu chi tiết sản phẩm thuộc đơn hàng COD. Trả về chi tiết đơn hàng đã được
-	 * lưu để liên kết với thông tin phân bổ tồn kho.
-	 */
-	private ChiTietDonHang luuChiTietDonHang(DonHang donHang, PhienBan phienBan, Integer soLuong, BigDecimal donGia) {
-
-		if (donHang == null || donHang.getMaDH() == null || phienBan == null || soLuong == null || soLuong <= 0
-				|| donGia == null || donGia.compareTo(BigDecimal.ZERO) < 0) {
-
-			throw new IllegalArgumentException("Thông tin chi tiết đơn hàng không hợp lệ");
-		}
-
-		ChiTietDonHang chiTiet = new ChiTietDonHang();
-
-		// Liên kết với đơn hàng.
-		chiTiet.setDonHang(donHang);
-
-		// Phiên bản sản phẩm.
-		chiTiet.setPhienBan(phienBan);
-
-		// Số lượng mua.
-		chiTiet.setSoLuong(soLuong);
-
-		// Đơn giá tại thời điểm đặt hàng.
-		chiTiet.setDonGia(donGia);
-
-		// Tính thành tiền.
-		BigDecimal thanhTien = donGia.multiply(BigDecimal.valueOf(soLuong));
-
-		chiTiet.setThanhTien(thanhTien);
-
-		// Lưu và trả về chi tiết đơn hàng.
-		return chiTietDonHangRepository.save(chiTiet);
-	}
-
-	/**
-	 * Lưu thông tin thanh toán COD cho đơn hàng. Khách hàng chỉ thanh toán khi nhận
-	 * hàng.
-	 */
-	private void luuThanhToanCOD(DonHang donHang, BigDecimal tongTien) {
-
-		if (donHang == null || donHang.getMaDH() == null || tongTien == null
-				|| tongTien.compareTo(BigDecimal.ZERO) <= 0) {
-
-			throw new IllegalArgumentException("Thông tin thanh toán COD không hợp lệ");
-		}
-
-		ThanhToan thanhToan = new ThanhToan();
-
-		// Liên kết thanh toán với đơn hàng đã lưu.
-		thanhToan.setDonHang(donHang);
-
-		// Phương thức thanh toán khi nhận hàng.
-		thanhToan.setPhuongThuc("COD");
-
-		// Số tiền khách hàng cần thanh toán.
-		thanhToan.setSoTien(tongTien);
-
-		// Đơn hàng mới chưa được thanh toán.
-		thanhToan.setTrangThai("CHUA_THANH_TOAN");
-
-		// Chưa ghi nhận thời điểm thanh toán.
-		thanhToan.setNgayThanhToan(null);
-
-		// Lưu thông tin thanh toán vào MySQL.
-		thanhToanRepository.save(thanhToan);
-	}
-
+        donHang.setEmailNhanHang(checkedText(request.getEmailNhanHang(), 254));
+        donHang.setGhiChu(checkedText(request.getGhiChu(), 500));
+        donHang.setTenHoaDon(checkedText(request.getTenHoaDon(), 150));
+        donHang.setMaSoThue(checkedText(request.getMaSoThue(), 30));
+        donHang.setDiaChiHoaDon(checkedText(request.getDiaChiHoaDon(), 255));
+        donHang.setTongTien(tongTien);
+        donHang.setNgayDat(LocalDateTime.now());
+
+        return donHang;
+    }
+
+    // ==================== LƯU CHI TIẾT ====================
+
+    private ChiTietDonHang luuChiTietDonHang(
+            DonHang donHang,
+            PhienBan phienBan,
+            Integer soLuong,
+            BigDecimal donGia) {
+
+        if (donHang == null
+                || donHang.getMaDH() == null
+                || phienBan == null
+                || soLuong == null
+                || soLuong <= 0
+                || donGia == null
+                || donGia.compareTo(BigDecimal.ZERO) < 0) {
+
+            throw new IllegalArgumentException(
+                    "Thông tin chi tiết đơn hàng không hợp lệ");
+        }
+
+        ChiTietDonHang chiTiet =
+                new ChiTietDonHang();
+
+        chiTiet.setDonHang(donHang);
+        chiTiet.setPhienBan(phienBan);
+        chiTiet.setSoLuong(soLuong);
+        chiTiet.setDonGia(donGia);
+
+        chiTiet.setThanhTien(
+                donGia.multiply(BigDecimal.valueOf(soLuong)));
+
+        return chiTietDonHangRepository.save(chiTiet);
+    }
+
+    // ==================== THANH TOÁN COD ====================
+
+    private void luuThanhToan(
+            DonHang donHang,
+            BigDecimal tongTien, String method) {
+
+        if (donHang == null
+                || donHang.getMaDH() == null
+                || tongTien == null
+                || tongTien.compareTo(BigDecimal.ZERO) <= 0) {
+
+            throw new IllegalArgumentException(
+                    "Thông tin thanh toán COD không hợp lệ");
+        }
+
+        ThanhToan thanhToan =
+                new ThanhToan();
+
+        thanhToan.setDonHang(donHang);
+        thanhToan.setPhuongThuc(method);
+        thanhToan.setSoTien(tongTien);
+        thanhToan.setTrangThai("CHUA_THANH_TOAN");
+        thanhToan.setNgayThanhToan(null);
+
+        thanhToanRepository.save(thanhToan);
+    }
+
+    private Map<Integer, List<ChiTietDonHangResponseDTO>> orderItems(List<Integer> ids) {
+        if (ids.isEmpty()) return Map.of();
+        var lines = chiTietDonHangRepository.findByDonHang_MaDHInOrderByMaCTDHAsc(ids);
+        if (lines.isEmpty()) return Map.of();
+
+        var variants = lines.stream().map(line -> line.getPhienBan().getMaPB()).distinct().toList();
+        Map<Integer, String> covers = new HashMap<>();
+        for (var cover : images.findCovers(variants)) {
+            covers.put(cover.getVariantId(), cover.getUrl());
+        }
+
+        Map<Integer, List<ChiTietDonHangResponseDTO>> result = new HashMap<>();
+        for (var line : lines) {
+            var variant = line.getPhienBan();
+            var product = variant.getSanPham();
+            var config = variant.getCauHinhDungLuong();
+            // Dùng giá đã chốt trên đơn, kể cả khi giá niêm yết hiện tại thay đổi.
+            var item = new ChiTietDonHangResponseDTO(
+                variant.getMaPB(), product.getTenSP(), line.getSoLuong(),
+                line.getDonGia(), line.getThanhTien(), covers.get(variant.getMaPB()),
+                variant.getMauSac().getTenMau(),
+                config == null || config.getRom() == null ? null : config.getRom().getDungLuong(),
+                product.getDanhMuc().getTenDanhMuc());
+            item.setMaSP(product.getMaSP());
+            result.computeIfAbsent(line.getDonHang().getMaDH(), key -> new ArrayList<>()).add(item);
+        }
+        return result;
+    }
 }

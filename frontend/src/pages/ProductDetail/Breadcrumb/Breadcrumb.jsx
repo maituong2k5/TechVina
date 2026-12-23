@@ -21,6 +21,8 @@ const Breadcrumb = ({ items = [] }) => {
                 <span className="breadcrumb__current" aria-current="page">
                   {item.label}
                 </span>
+              ) : item.onClick ? (
+                <button onClick={item.onClick}>{item.label}</button>
               ) : (
                 <Link to={item.to || "/"}>{item.label}</Link>
               )}

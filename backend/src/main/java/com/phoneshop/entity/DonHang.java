@@ -55,6 +55,31 @@ public class DonHang {
 	@Column(name = "DiaChiChiTiet", nullable = false, length = 255)
 	private String diaChiChiTiet;
 
+    @Column(name="EmailNhanHang", length=254)
+    private String emailNhanHang;
+    public String getEmailNhanHang() { return emailNhanHang; }
+    public void setEmailNhanHang(String value) { emailNhanHang = value; }
+
+    @Column(name="GhiChu", length=500)
+    private String ghiChu;
+    public String getGhiChu() { return ghiChu; }
+    public void setGhiChu(String value) { ghiChu = value; }
+
+    @Column(name="TenHoaDon", length=150)
+    private String tenHoaDon;
+    public String getTenHoaDon() { return tenHoaDon; }
+    public void setTenHoaDon(String value) { tenHoaDon = value; }
+
+    @Column(name="MaSoThue", length=30)
+    private String maSoThue;
+    public String getMaSoThue() { return maSoThue; }
+    public void setMaSoThue(String value) { maSoThue = value; }
+
+    @Column(name="DiaChiHoaDon", length=255)
+    private String diaChiHoaDon;
+    public String getDiaChiHoaDon() { return diaChiHoaDon; }
+    public void setDiaChiHoaDon(String value) { diaChiHoaDon = value; }
+
 	// Tổng tiền của đơn hàng
 	@Column(name = "TongTien", nullable = false, precision = 15, scale = 2)
 	private BigDecimal tongTien;

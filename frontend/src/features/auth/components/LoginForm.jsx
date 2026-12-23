@@ -1,4 +1,6 @@
-import { useState } from "react";
+﻿import { useState } from "react";
+import { useLocation } from "react-router-dom";
+import { loginDestination } from "../../../routes/loginDestination";
 import { useAuth as useCognitoAuth } from "react-oidc-context";
 import "./../styles/Auth.scss";
 
@@ -11,6 +13,9 @@ import "./../styles/Auth.scss";
 const LoginForm = () => {
   // Lấy trạng thái và chức năng đăng nhập Cognito.
   const cognitoAuth = useCognitoAuth();
+  const from = useLocation().state?.from;
+  const returnTo = loginDestination(from);
+  const fromCheckout = /^\/(checkout|thanh-toan\/)/.test(returnTo);
 
   // Quản lý thông báo lỗi.
   const [loiDangNhap, setLoiDangNhap] = useState("");
@@ -30,7 +35,11 @@ const LoginForm = () => {
       setLoiDangNhap("");
 
       // Bắt đầu quá trình đăng nhập Cognito.
-      await cognitoAuth.signinRedirect();
+      const result = await cognitoAuth.signinRedirect({
+        state: { returnTo },
+      });
+      if (result === null)
+        setLoiDangNhap("Không thể mở trang đăng nhập. Vui lòng thử lại.");
     } catch (error) {
       console.error("Lỗi đăng nhập Cognito:", error);
 
@@ -43,7 +52,9 @@ const LoginForm = () => {
       <h2 className="auth-form__title">Đăng nhập</h2>
 
       <p className="auth-form__description">
-        Chào mừng bạn quay trở lại TechVina!
+        {fromCheckout
+          ? "Vui lòng đăng nhập để tiếp tục thanh toán."
+          : "Chào mừng bạn quay trở lại TechVina!"}
       </p>
 
       {/* Hiển thị lỗi nếu đăng nhập không thành công. */}

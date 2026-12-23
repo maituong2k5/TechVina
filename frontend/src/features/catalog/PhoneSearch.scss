@@ -1,0 +1,111 @@
+﻿.tv .tv-main form.phone-search {
+  position: relative;
+  overflow: visible;
+  &:focus-within {
+    background: white;
+    border-color: #1469da;
+    box-shadow: 0 0 0 2px #1469da24;
+    > svg {
+      color: #1469da;
+    }
+  }
+  input:focus {
+    outline: none;
+  }
+  > button {
+    border-radius: 0 3px 3px 0;
+  }
+  .phone-suggestions {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: -1px;
+    right: -1px;
+    z-index: 1030;
+    max-height: min(580px, 65dvh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    border: 1px solid #dde7f6;
+    border-radius: 6px;
+    background: white;
+    box-shadow: 0 10px 26px #10254420;
+    font-size: 14px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    p {
+      margin: 0;
+      padding: 12px 16px 4px;
+      font-size: 13px;
+    }
+    .product-label {
+      border-top: 1px solid #edf2fa;
+      margin-top: 6px;
+    }
+    a {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 16px;
+      color: #102544;
+      svg {
+        color: #536989;
+        flex: none;
+      }
+      &:hover,
+      &:focus-visible {
+        background: #edf5ff;
+        color: #1469da;
+        outline: none;
+      }
+    }
+    .suggestion {
+      margin: 0 10px;
+      padding: 7px 6px;
+      & + .suggestion {
+        border-top: 1px solid #edf2fa;
+      }
+      img {
+        width: 48px;
+        height: 48px;
+        object-fit: contain;
+        border: 1px solid #edf2fa;
+        border-radius: 4px;
+        background: white;
+        padding: 3px;
+      }
+      strong {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 3px;
+      }
+      b {
+        color: #e32b19;
+        font-weight: 600;
+      }
+      del,
+      small {
+        color: #536989;
+        font-size: 12px;
+        margin-left: 6px;
+      }
+    }
+    .all-matches {
+      position: sticky;
+      bottom: 0;
+      display: block;
+      text-align: center;
+      color: #1469da;
+      padding: 12px;
+      border-top: 1px solid #dde7f6;
+      background: #f7faff;
+      font-size: 13px;
+    }
+    @media (max-width: 600px) {
+      font-size: 13px;
+      max-height: min(65dvh, 540px);
+      .suggestion {
+        margin: 0 5px;
+      }
+    }
+  }
+}

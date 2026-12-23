@@ -26,7 +26,7 @@ public class KhachHang {
 	private Integer maKH;
 
 	// Thông tin cá nhân
-	@Column(name = "HoTen", nullable = false, length = 100)
+	@Column(name = "HoTen", nullable = false, length = 30)
 	private String hoTen;
 
 	@Column(name = "Email", nullable = false, unique = true, length = 100)
@@ -68,7 +68,7 @@ public class KhachHang {
 	private LocalDate ngaySinh;
 
 	// Giới tính và trạng thái tài khoản
-	@Column(name = "GioiTinh", length = 10)
+	@Column(name = "GioiTinh", length = 5)
 	private String gioiTinh;
 
 	@Column(name = "TrangThai", nullable = false)

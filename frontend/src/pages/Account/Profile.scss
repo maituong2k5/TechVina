@@ -1,0 +1,210 @@
+﻿$line: 1px solid #dde7f6;
+.tv .my-orders .tv-profile {
+  color: #465978;
+  form {
+    display: block;
+    width: 100%;
+    border-block: $line;
+    margin: 16px 0 18px;
+    padding: 24px 0;
+  }
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: none;
+    min-width: 0;
+  }
+  form > fieldset {
+    width: 100%;
+    display: grid;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  label,
+  legend {
+    display: block;
+    margin: 0;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    color: #162c53;
+    min-width: 0;
+    i {
+      color: #e82516;
+      font-style: normal;
+    }
+    span:not(.email-label) {
+      font-size: 12px;
+      color: #647694;
+    }
+  }
+  input:not([type="radio"]) {
+    display: block;
+    background: white;
+    border: $line;
+    border-radius: 4px;
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    padding: 0 12px;
+    margin-top: 4px;
+    font-size: 14px;
+    color: #162c53;
+    font-weight: 400;
+    &:focus {
+      outline: 2px solid #1469da;
+      outline-offset: -1px;
+    }
+    &[readonly] {
+      background: #f7f9fc;
+      color: #465978;
+    }
+  }
+  .email-label,
+  .profile-methods > div:first-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .hint {
+    display: block;
+    margin-top: 4px;
+    line-height: 16px;
+  }
+  .profile-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .gender {
+    display: flex;
+    gap: 22px;
+    align-items: center;
+    flex-wrap: wrap;
+    legend {
+      float: none;
+      margin-bottom: 8px;
+    }
+    label {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 14px;
+      font-weight: 400;
+    }
+    input {
+      width: 18px;
+      height: 18px;
+      accent-color: #1469da;
+      margin: 0;
+    }
+    button {
+      font-size: 12px;
+      color: #526686;
+    }
+  }
+  button.profile-save {
+    margin: 8px 8px 0 0;
+    height: 44px;
+    background: #1469da;
+    color: white;
+    border-radius: 4px;
+    padding: 0 24px;
+    font-weight: 600;
+    &:hover {
+      background: #1058b8;
+      color: white;
+    }
+    &:disabled {
+      opacity: 0.6;
+    }
+  }
+  [role="status"] {
+    color: #10813b;
+  }
+  [role="alert"] {
+    color: #c4271a;
+  }
+  .profile-methods {
+    h2 {
+      font-size: 18px;
+      color: #162c53;
+      line-height: 24px;
+      font-weight: 700;
+      margin: 0;
+    }
+    button {
+      color: #1469da;
+      font-size: 13px;
+    }
+    .profile-pair {
+      margin-top: 12px;
+      gap: 12px;
+      > div {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: $line;
+        border-radius: 4px;
+        background: #f7f9fc;
+        padding: 12px;
+        font-size: 12px;
+        min-width: 0;
+        > svg {
+          padding: 8px;
+          background: white;
+          border: $line;
+          border-radius: 4px;
+          width: 36px;
+          height: 36px;
+          flex: none;
+          color: #162c53;
+        }
+        strong {
+          display: block;
+          font-size: 14px;
+        }
+        span {
+          margin-left: auto;
+          flex: none;
+        }
+      }
+    }
+  }
+  .email-label .verified,
+  .profile-methods .verified,
+  .linked {
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: #10813b;
+    background: #ecfdf5;
+    line-height: 16px;
+  }
+  .linked {
+    color: #1469da;
+    background: #eaf3ff;
+  }
+  @media (max-width: 1140px) {
+    .profile-methods .profile-pair {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 650px) {
+    .profile-pair {
+      grid-template-columns: 1fr;
+    }
+    .gender {
+      gap: 12px;
+    }
+    .profile-methods .profile-pair > div {
+      flex-wrap: wrap;
+      > div {
+        flex: 1;
+        min-width: 105px;
+      }
+    }
+  }
+}

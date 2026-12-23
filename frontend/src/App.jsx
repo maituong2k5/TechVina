@@ -1,19 +1,14 @@
-import "./App.css";
+﻿import "./App.css";
 import { Outlet } from "react-router-dom";
-import Header from "./features/header/Header";
 import { CartProvider } from "./context/CartContext";
 
-const App = () => {
+// Giữ giỏ hàng khi chuyển trang. Storefront đã dựng phần đầu và cuối trang.
+export default function App() {
   return (
-    <>
-      <CartProvider>
-        <Header />
-        <main>
-          <Outlet />
-        </main>
-      </CartProvider>
-    </>
+    <CartProvider>
+      <main>
+        <Outlet />
+      </main>
+    </CartProvider>
   );
-};
-
-export default App;
+}

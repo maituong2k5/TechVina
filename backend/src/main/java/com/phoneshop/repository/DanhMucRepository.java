@@ -1,20 +1,25 @@
 package com.phoneshop.repository;
 
-import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.phoneshop.entity.DanhMuc;
 
-/**
- * Repository dùng để thao tác với bảng DanhMuc.
- *
- * JpaRepository cung cấp sẵn các chức năng CRUD: - findAll() - findById() -
- * save() - deleteById()
- */
 public interface DanhMucRepository extends JpaRepository<DanhMuc, Integer> {
-	List<DanhMuc> findByTrangThaiTrueOrderByThuTuHienThiAsc();	
-	
+
+	// Lấy danh mục đang hoạt động dành cho khách hàng
+	List<DanhMuc> findByTrangThaiTrueOrderByThuTuHienThiAsc();
+
+	// Lấy tất cả danh mục theo thứ tự hiển thị
+	List<DanhMuc> findAllByOrderByThuTuHienThiAsc();
+
+	// Tìm kiếm danh mục theo tên
+	List<DanhMuc> findByTenDanhMucContainingIgnoreCase(String tenDanhMuc);
+
+	// Kiểm tra tên danh mục đã tồn tại khi thêm mới
+	boolean existsByTenDanhMucIgnoreCase(String tenDanhMuc);
+
+	// Kiểm tra trùng tên khi cập nhật danh mục
+	boolean existsByTenDanhMucIgnoreCaseAndMaDanhMucNot(String tenDanhMuc, Integer maDanhMuc);
 }
-
-
-	

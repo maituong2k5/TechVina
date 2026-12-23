@@ -1,216 +1,77 @@
-import { Link, useNavigate } from "react-router-dom";
+import { AddressBook } from "./AddressBook";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useCart } from "../../context/CartContext";
 import { useEffect, useState } from "react";
 import Select from "react-select";
 import { useAuth } from "../../context/AuthContext";
-import {
-  getProvinces,
-  getWards,
-  getDistricts,
-  getOldWards,
-} from "../../services/addressApi";
-
-import { createCodOrder } from "../../services/orderApi";
+import { useRegions } from "../../features/addresses/useRegions";
+import { useAddressBook } from "../../features/addresses/useAddressBook";
+import { createOrder, getPayment } from "../../services/orderApi";
 
 import "./CheckoutPage.scss";
 
-const CheckoutPage = () => {
-  const { cartItems, cartCount, cartTotal, clearCart } = useCart();
+import {
+  FiCheck,
+  FiArrowRight,
+  FiChevronRight,
+  FiTruck,
+  FiCreditCard,
+  FiHome,
+  FiShoppingBag,
+} from "react-icons/fi";
+import { Storefront } from "../../layouts/storefront/Storefront";
+import { money } from "../../features/catalog/catalog";
+import { groupItems } from "../../features/cart/cartGroups";
+import { Summary } from "../../features/cart/Summary";
+const Checkout = () => {
+  const {
+    selectedItems: cartItems,
+
+    removePurchased,
+    quote,
+    payable,
+  } = useCart();
+
   // Lấy trạng thái đăng nhập và Access Token từ Cognito.
 
-  const { accessToken, isAuthenticated, dangNhap } = useAuth();
+  const { user, accessToken, isAuthenticated, dangNhap } = useAuth();
 
   const [checkoutError, setCheckoutError] = useState("");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [payment, setPayment] = useState("COD");
+  const [methods, setMethods] = useState({});
+  useEffect(() => {
+    if (!accessToken) return;
+    const controller = new AbortController();
+    getPayment("methods", accessToken, controller.signal)
+      .then(setMethods)
+      .catch(() => {
+        if (!controller.signal.aborted) setMethods({});
+      });
+    return () => controller.abort();
+  }, [accessToken]);
 
   // Chế độ nhập địa chỉ giao hàng.
   // "new": Địa chỉ sau sáp nhập.
   // "old": Địa chỉ trước sáp nhập.
   const [addressMode, setAddressMode] = useState("new");
 
-  // Danh sách tỉnh/thành phố lấy từ API.
-  const [provinceOptions, setProvinceOptions] = useState([]);
-  const [provinceLoading, setProvinceLoading] = useState(false);
-  const [provinceError, setProvinceError] = useState("");
-
-  // Danh sách quận/huyện trước sáp nhập.
-  const [districtOptions, setDistrictOptions] = useState([]);
-  const [districtLoading, setDistrictLoading] = useState(false);
-  const [districtError, setDistrictError] = useState("");
-
-  // Mã quận/huyện trước sáp nhập được chọn.
-  const [selectedDistrictCode, setSelectedDistrictCode] = useState(null);
-
-  // Danh sách phường/xã trước sáp nhập.
-  const [oldWardOptions, setOldWardOptions] = useState([]);
-  const [oldWardLoading, setOldWardLoading] = useState(false);
-  const [oldWardError, setOldWardError] = useState("");
-
-  // Danh sách phường/xã sau sáp nhập.
-  const [wardOptions, setWardOptions] = useState([]);
-  const [wardLoading, setWardLoading] = useState(false);
-  const [wardError, setWardError] = useState("");
-
-  // Mã tỉnh/thành phố được chọn.
   const [selectedProvinceCode, setSelectedProvinceCode] = useState(null);
-
-  // Tải lại danh sách khi thay đổi chế độ địa chỉ.
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadProvinces = async () => {
-      setProvinceLoading(true);
-      setProvinceError("");
-      setProvinceOptions([]);
-
-      try {
-        const provinces = await getProvinces(addressMode);
-
-        if (!cancelled) {
-          setProvinceOptions(provinces);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setProvinceError(error.message);
-        }
-      } finally {
-        if (!cancelled) {
-          setProvinceLoading(false);
-        }
-      }
-    };
-
-    loadProvinces();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [addressMode]);
-
-  //Tải phường xã sau khi sát nhập
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadWards = async () => {
-      setWardOptions([]);
-      setWardError("");
-
-      // Chỉ tải phường/xã theo địa giới sau sáp nhập.
-      if (addressMode !== "new" || selectedProvinceCode === null) {
-        setWardLoading(false);
-        return;
-      }
-
-      setWardLoading(true);
-
-      try {
-        const wards = await getWards(selectedProvinceCode);
-
-        if (!cancelled) {
-          setWardOptions(wards);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setWardError(error.message);
-        }
-      } finally {
-        if (!cancelled) {
-          setWardLoading(false);
-        }
-      }
-    };
-
-    loadWards();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [addressMode, selectedProvinceCode]);
-
-  //Tải quận huyện trước khi sát nhập
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadDistricts = async () => {
-      setDistrictOptions([]);
-      setDistrictError("");
-
-      // Chỉ tải quận/huyện khi dùng địa chỉ trước sáp nhập.
-      if (addressMode !== "old" || selectedProvinceCode == null) {
-        setDistrictLoading(false);
-        return;
-      }
-
-      setDistrictLoading(true);
-
-      try {
-        const districts = await getDistricts(selectedProvinceCode);
-
-        if (!cancelled) {
-          setDistrictOptions(districts);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setDistrictError(error.message);
-        }
-      } finally {
-        if (!cancelled) {
-          setDistrictLoading(false);
-        }
-      }
-    };
-
-    loadDistricts();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [addressMode, selectedProvinceCode]);
-
-  //Tải phường xã cũ
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadOldWards = async () => {
-      setOldWardOptions([]);
-      setOldWardError("");
-
-      // Chỉ tải phường/xã ở chế độ địa chỉ cũ.
-      if (addressMode !== "old" || selectedDistrictCode == null) {
-        setOldWardLoading(false);
-        return;
-      }
-
-      setOldWardLoading(true);
-
-      try {
-        const wards = await getOldWards(selectedDistrictCode);
-
-        if (!cancelled) {
-          setOldWardOptions(wards);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setOldWardError(error.message);
-        }
-      } finally {
-        if (!cancelled) {
-          setOldWardLoading(false);
-        }
-      }
-    };
-
-    loadOldWards();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [addressMode, selectedDistrictCode]);
-
+  const [selectedDistrictCode, setSelectedDistrictCode] = useState(null);
+  const { cities, districts, wards } = useRegions(
+    addressMode,
+    selectedProvinceCode,
+    selectedDistrictCode,
+  );
   // Thông tin giao hàng do khách hàng nhập.
   const [shippingInfo, setShippingInfo] = useState({
-    hoTenNguoiNhan: "",
+    hoTenNguoiNhan:
+      user?.hoTen && user.hoTen !== user.email &&
+      !["Người dùng", "Khách hàng"].includes(user.hoTen.trim())
+        ? user.hoTen
+        : "",
+    emailNhanHang: user?.email || "",
     soDienThoaiNguoiNhan: "",
     tinhThanh: "",
     quanHuyen: "",
@@ -249,7 +110,7 @@ const CheckoutPage = () => {
       return "Vui lòng nhập đầy đủ thông tin giao hàng.";
     }
 
-    if (!/^0[0-9]{9}$/.test(soDienThoaiNguoiNhan.trim())) {
+    if (!/^0[0-9]{9}$/.test(soDienThoaiNguoiNhan.replace(/\s/g, ""))) {
       return "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0.";
     }
 
@@ -263,7 +124,10 @@ const CheckoutPage = () => {
   const buildOrderData = () => {
     return {
       hoTenNguoiNhan: shippingInfo.hoTenNguoiNhan.trim(),
-      soDienThoaiNguoiNhan: shippingInfo.soDienThoaiNguoiNhan.trim(),
+      soDienThoaiNguoiNhan: shippingInfo.soDienThoaiNguoiNhan.replace(
+        /\s/g,
+        "",
+      ),
 
       loaiDiaChi: addressMode === "new" ? "NEW" : "OLD",
       tinhThanh: shippingInfo.tinhThanh.trim(),
@@ -271,6 +135,12 @@ const CheckoutPage = () => {
       phuongXa: shippingInfo.phuongXa.trim(),
       diaChiChiTiet: shippingInfo.diaChiChiTiet.trim(),
 
+      emailNhanHang: shippingInfo.emailNhanHang.trim(),
+      ghiChu: note.trim(),
+      ...(invoice ? billing : {}),
+      maUuDai: quote.code || null,
+      phuongThucThanhToan: payment,
+      tongDuKien: payable,
       danhSachSanPham: cartItems.map((item) => ({
         maPB: item.maPB,
         soLuong: item.quantity,
@@ -283,7 +153,7 @@ const CheckoutPage = () => {
   // Kiểm tra thông tin trước khi xác nhận đặt hàng.
   const handleCheckout = async () => {
     // Ngăn gửi nhiều yêu cầu cùng lúc.
-    if (isSubmitting) return;
+    if (isSubmitting || !quote.ready || !cartItems.length) return;
 
     // Kiểm tra trạng thái đăng nhập Cognito.
 
@@ -314,21 +184,20 @@ const CheckoutPage = () => {
       // Chuẩn bị dữ liệu đơn hàng.
       const orderData = buildOrderData();
 
-      // Gửi yêu cầu đặt hàng COD đến Backend.
-      const result = await createCodOrder(orderData, accessToken);
+      const result = await createOrder(orderData, accessToken);
 
-      // Xóa giỏ hàng sau khi Backend xác nhận thành công.
-      clearCart();
+      // Chỉ bỏ các dòng đã đặt. Sản phẩm chưa chọn vẫn ở lại giỏ hàng.
+      // Đơn chuyển khoản đã tạo nhưng còn chờ đối soát nên chuyển sang trang QR.
+      removePurchased(cartItems);
+      if (payment !== "COD") {
+        navigate("/thanh-toan/" + result.maDH, { replace: true });
+        return;
+      }
 
       // Chuyển đến trang xác nhận và truyền kết quả đơn hàng.
-      navigate("/order-success", {
-        replace: true,
-        state: {
-          order: result,
-        },
-      });
+      navigate("/order-success/" + result.maDH, { replace: true });
     } catch (error) {
-      console.error("Lỗi đặt hàng COD:", error);
+      console.error("Lỗi đặt hàng:", error);
 
       setCheckoutError(
         error.message || "Không thể đặt hàng. Vui lòng thử lại.",
@@ -338,416 +207,465 @@ const CheckoutPage = () => {
     }
   };
 
-  const formatCurrency = (price) =>
-    new Intl.NumberFormat("vi-VN", {
-      style: "currency",
-      currency: "VND",
-    }).format(price);
-
+  const [invoice, setInvoice] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const [terms, setTerms] = useState(false);
+  const [note, setNote] = useState("");
+  const [billing, setBilling] = useState({
+    tenHoaDon: "",
+    maSoThue: "",
+    diaChiHoaDon: "",
+  });
+  const book = useAddressBook(user, accessToken, (row) => {
+    setAddressMode(row?.mode ?? "new");
+    setSelectedProvinceCode(row?.province ?? null);
+    setSelectedDistrictCode(row?.district ?? null);
+    setCheckoutError("");
+    setShippingInfo({
+      hoTenNguoiNhan: "",
+      soDienThoaiNguoiNhan: "",
+      tinhThanh: "",
+      quanHuyen: "",
+      phuongXa: "",
+      diaChiChiTiet: "",
+      ...row?.info,
+      emailNhanHang: row?.info?.emailNhanHang || user?.email || "",
+    });
+  });
+  function saveAddress(asNew) {
+    const error = validateShippingInfo();
+    if (error) {
+      book.warn(error);
+      return;
+    }
+    if (
+      !document
+        .querySelector('#shipping [name="emailNhanHang"]')
+        .reportValidity()
+    )
+      return;
+    book.change("save", asNew ? null : book.selected, {
+      info: shippingInfo,
+      mode: addressMode,
+      province: selectedProvinceCode,
+      district: selectedDistrictCode,
+    });
+  }
+  const old = addressMode === "old";
+  const resetRegion = (patch = {}) => {
+    setSelectedDistrictCode(null);
+    setShippingInfo((prev) => ({
+      ...prev,
+      tinhThanh: "",
+      quanHuyen: "",
+      phuongXa: "",
+      ...patch,
+    }));
+    setCheckoutError("");
+  };
+  const field = (key, label, attrs = {}) => (
+    <label className="field">
+      <span>
+        {label} <em>*</em>
+      </span>
+      <input
+        required
+        name={key}
+        value={shippingInfo[key]}
+        onChange={handleShippingChange}
+        {...attrs}
+      />
+    </label>
+  );
+  function region(key, label, options, loading, error, disabled, change) {
+    return (
+      <div className="field">
+        <label htmlFor={key}>
+          {label} <em>*</em>
+        </label>
+        {error ? (
+          <>
+            <input
+              id={key}
+              required
+              name={key}
+              value={shippingInfo[key]}
+              onChange={handleShippingChange}
+              placeholder="Nhập trực tiếp"
+            />
+            <span>{error}. Vui lòng nhập trực tiếp.</span>
+          </>
+        ) : (
+          <Select
+            inputId={key}
+            classNamePrefix="area"
+            options={options}
+            value={
+              options.find((x) => x.label === shippingInfo[key]) ||
+              (shippingInfo[key]
+                ? { label: shippingInfo[key], value: shippingInfo[key] }
+                : null)
+            }
+            placeholder={"Chọn " + label.toLowerCase()}
+            isLoading={loading}
+            isDisabled={disabled || loading}
+            loadingMessage={() => "Đang tải…"}
+            noOptionsMessage={() => "Không tìm thấy kết quả"}
+            onChange={change}
+          />
+        )}
+      </div>
+    );
+  }
+  const manual = !!cities.error;
+  const chooseWard = (x) =>
+    setShippingInfo((prev) => ({ ...prev, phuongXa: x.label }));
+  const products = (
+    <div className="order-products">
+      <div className="co-heading">
+        <h2>Đơn hàng của bạn</h2>
+        <Link to="/cart">Sửa giỏ hàng</Link>
+      </div>
+      {groupItems(cartItems).map(({ item: p, extras }) => (
+        <div className="order-group" key={p.maPB}>
+          <div className="order-line">
+            {p.anh ? <img src={p.anh} alt="" /> : <FiShoppingBag />}
+            <div>
+              <strong>{p.tenSP}</strong>
+              {[
+                p.rom && (p.rom >= 1024 ? p.rom / 1024 + " TB" : p.rom + " GB"),
+                p.tenMau,
+                "SL: " + p.quantity,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </div>
+            <div className="line-price">
+              <b>{money(p.gia * p.quantity)}</b>
+              {p.giaGoc > p.gia && <del>{money(p.giaGoc * p.quantity)}</del>}
+            </div>
+          </div>
+          {!!extras.length && (
+            <div className="order-extras">
+              Phụ kiện mua kèm:
+              {extras.map((x) => (
+                <div key={x.maPB} className="order-line">
+                  {x.anh ? <img src={x.anh} alt="" /> : <FiShoppingBag />}
+                  <span>
+                    {x.tenSP} (×{x.quantity})
+                  </span>
+                  <strong>{money(x.gia * x.quantity)}</strong>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
   return (
-    <div className="checkout-page">
-      <h1>Thanh toán đơn hàng</h1>
-
-      {cartItems.length === 0 ? (
-        <div>
-          <p>Giỏ hàng của bạn đang trống.</p>
+    <div className="tv-wrap basket checkout">
+      <div className="trail">
+        <Link to="/">Trang chủ</Link>
+        <FiChevronRight />
+        <Link to="/cart">Giỏ hàng</Link>
+        <FiChevronRight />
+        Thanh toán
+      </div>
+      <div className="co-heading co-title">
+        <h1>Thanh toán</h1>
+        <div className="steps">
+          <Link to="/cart">
+            <i>
+              <FiCheck />
+            </i>{" "}
+            Giỏ hàng
+          </Link>
+          <FiArrowRight />
+          <span aria-current="step">
+            <i>2</i> Thanh toán
+          </span>
+          <FiArrowRight />
+          <span>
+            <i>3</i> Hoàn tất
+          </span>
+        </div>
+      </div>
+      {!cartItems.length ? (
+        <div className="cart-panel empty-cart">
+          <p>
+            {quote.loading
+              ? "Đang kiểm tra tồn kho…"
+              : "Không có sản phẩm đã chọn đủ hàng để thanh toán."}
+          </p>
           <Link to="/cart">Quay lại giỏ hàng</Link>
         </div>
       ) : (
-        <div className="checkout-page__content">
-          <section>
-            <h2>Thông tin giao hàng</h2>
-
-            <div className="checkout-page__form">
-              {/* Lựa chọn loại địa chỉ giao hàng */}
-              <div className="checkout-page__address-mode">
-                <p>Chọn loại địa chỉ giao hàng</p>
-
-                <div className="checkout-page__address-options">
-                  <label>
+        <div className="cart-layout">
+          <form
+            id="shipping"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (agreed) handleCheckout();
+            }}
+          >
+            <fieldset disabled={isSubmitting}>
+              <section className="cart-panel">
+                <div className="co-heading">
+                  <h2>A. Thông tin người nhận</h2>
+                  <span>Các trường có dấu * là bắt buộc</span>
+                </div>
+                <AddressBook book={book} />
+                <fieldset disabled={book.busy}>
+                  <div className="co-pair">
+                    {field("hoTenNguoiNhan", "Họ và tên", {
+                      autoComplete: "name",
+                      maxLength: 100,
+                      placeholder: "Họ và tên người nhận",
+                    })}
+                    {field("soDienThoaiNguoiNhan", "Số điện thoại", {
+                      type: "tel",
+                      autoComplete: "tel",
+                      placeholder: "Ví dụ 0908 456 789",
+                    })}
+                  </div>
+                  {field("emailNhanHang", "Email", {
+                    type: "email",
+                    autoComplete: "email",
+                    maxLength: 254,
+                    placeholder: "Email nhận thông tin đơn hàng",
+                  })}
+                  <div className="co-divider">
+                    Loại địa chỉ <em>*</em>
+                  </div>
+                  <div className="co-pair modes">
+                    {["new", "old"].map((mode) => (
+                      <label key={mode} className="choice">
+                        <input
+                          type="radio"
+                          name="mode"
+                          checked={addressMode === mode}
+                          onChange={() => {
+                            setAddressMode(mode);
+                            setSelectedProvinceCode(null);
+                            resetRegion();
+                          }}
+                        />
+                        {mode === "new"
+                          ? "Địa chỉ mới (sau sáp nhập)"
+                          : "Địa chỉ cũ (trước sáp nhập)"}
+                      </label>
+                    ))}
+                  </div>
+                  <div className="co-pair">
+                    {region(
+                      "tinhThanh",
+                      "Tỉnh / Thành phố",
+                      cities.options,
+                      cities.loading,
+                      cities.error,
+                      false,
+                      (x) => {
+                        setSelectedProvinceCode(x.value);
+                        resetRegion({ tinhThanh: x.label });
+                      },
+                    )}
+                    {old &&
+                      region(
+                        "quanHuyen",
+                        "Quận / Huyện",
+                        districts.options,
+                        districts.loading,
+                        manual ? cities.error : districts.error,
+                        !selectedProvinceCode,
+                        (x) => {
+                          setSelectedDistrictCode(x.value);
+                          setShippingInfo((prev) => ({
+                            ...prev,
+                            quanHuyen: x.label,
+                            phuongXa: "",
+                          }));
+                        },
+                      )}
+                    {region(
+                      "phuongXa",
+                      "Phường / Xã / Đặc khu",
+                      wards.options,
+                      wards.loading,
+                      cities.error ||
+                        (old ? districts.error || wards.error : wards.error),
+                      old ? !selectedDistrictCode : !selectedProvinceCode,
+                      chooseWard,
+                    )}
+                  </div>
+                  {field("diaChiChiTiet", "Địa chỉ cụ thể", {
+                    maxLength: 255,
+                    placeholder: "Số nhà, tên đường, tòa nhà…",
+                  })}
+                  <div className="address-save">
+                    <button type="button" onClick={() => saveAddress(false)}>
+                      {book.selected
+                        ? "Cập nhật địa chỉ"
+                        : "Lưu vào sổ địa chỉ"}
+                    </button>
+                    {book.selected && (
+                      <button type="button" onClick={() => saveAddress(true)}>
+                        Lưu thành địa chỉ mới
+                      </button>
+                    )}
+                  </div>
+                </fieldset>
+              </section>
+              <section className="cart-panel">
+                <h2>B. Phương thức giao hàng</h2>
+                <label className="choice delivery">
+                  <input type="radio" checked readOnly />
+                  <span>
+                    <strong>
+                      <FiTruck /> Giao hàng tận nơi
+                    </strong>
+                    Thời gian giao hàng sẽ được xác nhận sau khi đặt đơn.
+                    <br />
+                    Kiểm tra ngoại quan hộp trước khi thanh toán.
+                  </span>
+                  <span className="stock">Miễn phí</span>
+                </label>
+              </section>
+              <section className="cart-panel">
+                <h2>C. Phương thức thanh toán</h2>
+                {[
+                  [
+                    FiCreditCard,
+                    "Thanh toán khi nhận hàng (COD)",
+                    "Thanh toán bằng tiền mặt khi nhận hàng",
+                  ],
+                  [
+                    FiHome,
+                    "Chuyển khoản ngân hàng",
+                    methods.VIETQR
+                      ? "Quét VietQR VietinBank theo đơn hàng. Nhân viên xác nhận sau khi nhận tiền."
+                      : "VietQR chưa được cấu hình",
+                  ],
+                ].map(([Icon, title, description], i) => (
+                  <label key={title} className="choice payment">
                     <input
                       type="radio"
-                      name="addressMode"
-                      value="new"
-                      checked={addressMode === "new"}
-                      onChange={() => {
-                        setAddressMode("new");
-
-                        setShippingInfo((prev) => ({
-                          ...prev,
-                          tinhThanh: "",
-                          quanHuyen: "",
-                          phuongXa: "",
-                        }));
-
-                        setSelectedProvinceCode(null);
-                        setSelectedDistrictCode(null);
-                        setCheckoutError("");
-                      }}
+                      name="payment"
+                      value={i === 0 ? "COD" : "VIETQR"}
+                      checked={payment === (i === 0 ? "COD" : "VIETQR")}
+                      onChange={(e) => setPayment(e.target.value)}
+                      disabled={i !== 0 && !methods.VIETQR}
                     />
-                    Địa chỉ sau sáp nhập
+                    <Icon />
+                    <span>
+                      <strong>{title}</strong>
+                      {description}
+                    </span>
                   </label>
-
-                  <label>
-                    <input
-                      type="radio"
-                      name="addressMode"
-                      value="old"
-                      checked={addressMode === "old"}
-                      onChange={() => {
-                        setAddressMode("old");
-
-                        setShippingInfo((prev) => ({
-                          ...prev,
-                          tinhThanh: "",
-                          quanHuyen: "",
-                          phuongXa: "",
-                        }));
-
-                        setSelectedProvinceCode(null);
-                        setSelectedDistrictCode(null);
-                        setCheckoutError("");
-                      }}
-                    />
-                    Địa chỉ trước sáp nhập
-                  </label>
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="hoTenNguoiNhan">Họ và tên người nhận</label>
-                <input
-                  id="hoTenNguoiNhan"
-                  type="text"
-                  name="hoTenNguoiNhan"
-                  value={shippingInfo.hoTenNguoiNhan}
-                  onChange={handleShippingChange}
-                  placeholder="Nhập họ và tên người nhận"
-                  maxLength={100}
-                  required
-                />
-              </div>
-
-              <div>
-                <label htmlFor="soDienThoaiNguoiNhan">Số điện thoại</label>
-                <input
-                  id="soDienThoaiNguoiNhan"
-                  type="tel"
-                  name="soDienThoaiNguoiNhan"
-                  value={shippingInfo.soDienThoaiNguoiNhan}
-                  onChange={handleShippingChange}
-                  placeholder="Nhập số điện thoại"
-                  maxLength={10}
-                  pattern="0[0-9]{9}"
-                  required
-                />
-              </div>
-
-              <div>
-                <label htmlFor="tinhThanh">Tỉnh / Thành phố</label>
-
-                <Select
-                  inputId="tinhThanh"
-                  options={provinceOptions}
-                  value={
-                    provinceOptions.find(
-                      (province) => province.label === shippingInfo.tinhThanh,
-                    ) || null
-                  }
-                  onChange={(selectedOption) => {
-                    // Lưu mã tỉnh/thành phố mới.
-                    setSelectedProvinceCode(selectedOption?.value ?? null);
-
-                    // Xóa mã quận/huyện thuộc tỉnh trước đó.
-                    setSelectedDistrictCode(null);
-
-                    // Xóa các thông tin địa chỉ phụ thuộc.
-                    setShippingInfo((prev) => ({
-                      ...prev,
-                      tinhThanh: selectedOption?.label || "",
-                      quanHuyen: "",
-                      phuongXa: "",
-                    }));
-
-                    // Xóa các danh sách địa chỉ đã tải trước đó.
-                    setDistrictOptions([]);
-                    setDistrictError("");
-
-                    setWardOptions([]);
-                    setWardError("");
-
-                    setOldWardOptions([]);
-                    setOldWardError("");
-
-                    setCheckoutError("");
-                  }}
-                  isLoading={provinceLoading}
-                  isDisabled={provinceLoading || !!provinceError}
-                  isClearable
-                  isSearchable
-                  placeholder="Tìm kiếm tỉnh/thành phố..."
-                  noOptionsMessage={() => "Không tìm thấy tỉnh/thành phố"}
-                  loadingMessage={() => "Đang tải danh sách..."}
-                  classNamePrefix="checkout-select"
-                  styles={{
-                    control: (base) => ({
-                      ...base,
-                      minHeight: 62,
-                      borderRadius: 8,
-                      borderColor: "#d7deea",
-                    }),
-                    menu: (base) => ({
-                      ...base,
-                      zIndex: 20,
-                    }),
-                  }}
-                />
-
-                {provinceError && (
-                  <p role="alert" style={{ color: "#ef233c" }}>
-                    {provinceError}
-                  </p>
-                )}
-              </div>
-
-              {addressMode === "old" && (
-                <div>
-                  <label htmlFor="quanHuyen">Quận / Huyện (cũ)</label>
-
-                  <Select
-                    inputId="quanHuyen"
-                    options={districtOptions}
-                    value={
-                      districtOptions.find(
-                        (district) => district.label === shippingInfo.quanHuyen,
-                      ) || null
-                    }
-                    onChange={(selectedOption) => {
-                      // Lưu mã Quận/Huyện để tải danh sách Phường/Xã cũ.
-                      setSelectedDistrictCode(selectedOption?.value ?? null);
-
-                      // Cập nhật Quận/Huyện và xóa Phường/Xã đã chọn trước đó.
-                      setShippingInfo((prev) => ({
-                        ...prev,
-                        quanHuyen: selectedOption?.label || "",
-                        phuongXa: "",
-                      }));
-
-                      // Xóa dữ liệu Phường/Xã cũ khi thay đổi Quận/Huyện.
-                      setOldWardOptions([]);
-                      setOldWardError("");
-
-                      setCheckoutError("");
-                    }}
-                    isLoading={districtLoading}
-                    isDisabled={
-                      selectedProvinceCode == null ||
-                      districtLoading ||
-                      !!districtError
-                    }
-                    isClearable
-                    isSearchable
-                    placeholder={
-                      selectedProvinceCode == null
-                        ? "Vui lòng chọn tỉnh/thành phố trước"
-                        : "Tìm kiếm quận/huyện..."
-                    }
-                    noOptionsMessage={() => "Không tìm thấy quận/huyện"}
-                    loadingMessage={() => "Đang tải danh sách..."}
-                    classNamePrefix="checkout-select"
-                    styles={{
-                      control: (base) => ({
-                        ...base,
-                        minHeight: 62,
-                        borderRadius: 8,
-                        borderColor: "#d7deea",
-                      }),
-                      menu: (base) => ({
-                        ...base,
-                        zIndex: 20,
-                      }),
-                    }}
-                  />
-
-                  {districtError && (
-                    <p role="alert" style={{ color: "#ef233c" }}>
-                      {districtError}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <div>
-                <label htmlFor="phuongXa">Phường / Xã</label>
-
-                {addressMode === "new" ? (
-                  <>
-                    <Select
-                      inputId="phuongXa"
-                      options={wardOptions}
-                      value={
-                        wardOptions.find(
-                          (ward) => ward.label === shippingInfo.phuongXa,
-                        ) || null
-                      }
-                      onChange={(selectedOption) => {
-                        setShippingInfo((prev) => ({
-                          ...prev,
-                          phuongXa: selectedOption?.label || "",
-                        }));
-
-                        setCheckoutError("");
-                      }}
-                      isLoading={wardLoading}
-                      isDisabled={
-                        selectedProvinceCode == null ||
-                        wardLoading ||
-                        !!wardError
-                      }
-                      isClearable
-                      isSearchable
-                      placeholder={
-                        selectedProvinceCode == null
-                          ? "Vui lòng chọn tỉnh/thành phố trước"
-                          : "Tìm kiếm phường/xã..."
-                      }
-                      noOptionsMessage={() => "Không tìm thấy phường/xã"}
-                      loadingMessage={() => "Đang tải danh sách..."}
-                      classNamePrefix="checkout-select"
-                      styles={{
-                        control: (base) => ({
-                          ...base,
-                          minHeight: 62,
-                          borderRadius: 8,
-                          borderColor: "#d7deea",
-                        }),
-                        menu: (base) => ({
-                          ...base,
-                          zIndex: 20,
-                        }),
-                      }}
-                    />
-
-                    {wardError && (
-                      <p role="alert" style={{ color: "#ef233c" }}>
-                        {wardError}
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <Select
-                      inputId="phuongXa"
-                      options={oldWardOptions}
-                      value={
-                        oldWardOptions.find(
-                          (ward) => ward.label === shippingInfo.phuongXa,
-                        ) || null
-                      }
-                      onChange={(selectedOption) => {
-                        setShippingInfo((prev) => ({
-                          ...prev,
-                          phuongXa: selectedOption?.label || "",
-                        }));
-
-                        setCheckoutError("");
-                      }}
-                      isLoading={oldWardLoading}
-                      isDisabled={
-                        selectedDistrictCode == null ||
-                        oldWardLoading ||
-                        !!oldWardError
-                      }
-                      isClearable
-                      isSearchable
-                      placeholder={
-                        selectedDistrictCode == null
-                          ? "Vui lòng chọn quận/huyện trước"
-                          : "Tìm kiếm phường/xã cũ..."
-                      }
-                      noOptionsMessage={() => "Không tìm thấy phường/xã"}
-                      loadingMessage={() => "Đang tải danh sách..."}
-                      classNamePrefix="checkout-select"
-                      styles={{
-                        control: (base) => ({
-                          ...base,
-                          minHeight: 62,
-                          borderRadius: 8,
-                          borderColor: "#d7deea",
-                        }),
-                        menu: (base) => ({
-                          ...base,
-                          zIndex: 20,
-                        }),
-                      }}
-                    />
-
-                    {oldWardError && (
-                      <p role="alert" style={{ color: "#ef233c" }}>
-                        {oldWardError}
-                      </p>
-                    )}
-                  </>
-                )}
-              </div>
-
-              <div>
-                <label htmlFor="diaChiChiTiet">Địa chỉ chi tiết</label>
+                ))}
+              </section>
+              <section className="cart-panel">
+                <h2>D. Ghi chú đơn hàng</h2>
                 <textarea
-                  id="diaChiChiTiet"
-                  name="diaChiChiTiet"
-                  value={shippingInfo.diaChiChiTiet}
-                  onChange={handleShippingChange}
-                  placeholder="Số nhà, tên đường, tòa nhà..."
-                  maxLength={255}
-                  rows={3}
-                  required
+                  aria-label="Ghi chú đơn hàng"
+                  rows={2}
+                  maxLength={500}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Ghi chú thêm cho nhân viên giao hàng (ví dụ: Gọi trước 15 phút…)"
                 />
-              </div>
+              </section>
+              <section className="cart-panel">
+                <h2>E. Thông tin xuất hóa đơn</h2>
+                <label className="tick">
+                  <input
+                    type="checkbox"
+                    checked={invoice}
+                    onChange={(e) => setInvoice(e.target.checked)}
+                  />
+                  Yêu cầu xuất hóa đơn điện tử VAT (công ty / cá nhân)
+                </label>
+                {invoice &&
+                  Object.entries({
+                    tenHoaDon: "Tên công ty / cá nhân",
+                    maSoThue: "Mã số thuế (nếu có)",
+                    diaChiHoaDon: "Địa chỉ xuất hóa đơn",
+                  }).map(([key, label]) => (
+                    <label className="field" key={key}>
+                      {label}
+                      <input
+                        required={key !== "maSoThue"}
+                        maxLength={
+                          { tenHoaDon: 150, maSoThue: 30, diaChiHoaDon: 255 }[
+                            key
+                          ]
+                        }
+                        value={billing[key]}
+                        onChange={(e) =>
+                          setBilling({ ...billing, [key]: e.target.value })
+                        }
+                      />
+                    </label>
+                  ))}
+              </section>
+            </fieldset>
+          </form>
+          <Summary products={products} busy={isSubmitting}>
+            <div className="agreement">
+              <input
+                aria-label="Đồng ý điều khoản mua hàng"
+                form="shipping"
+                type="checkbox"
+                required
+                checked={agreed}
+                disabled={isSubmitting}
+                onChange={(e) => setAgreed(e.target.checked)}
+              />
+              <span>
+                Tôi đồng ý với{" "}
+                <button
+                  type="button"
+                  aria-expanded={terms}
+                  onClick={() => setTerms(!terms)}
+                >
+                  điều khoản mua hàng và chính sách bảo mật
+                </button>{" "}
+                của TechVina
+              </span>
             </div>
-
-            <h2>Phương thức thanh toán</h2>
-            <p>Thanh toán khi nhận hàng (COD)</p>
-          </section>
-
-          <aside>
-            <h2>Đơn hàng của bạn</h2>
-
-            {cartItems.map((item) => (
-              <div key={item.maPB}>
-                <span>
-                  {item.tenSP} × {item.quantity}
-                </span>
-                <strong>{formatCurrency(item.gia * item.quantity)}</strong>
+            {terms && (
+              <div className="conditions">
+                Bạn xác nhận thông tin nhận hàng và thanh toán theo phương thức
+                đã chọn. TechVina sử dụng thông tin bạn cung cấp để xử lý đơn,
+                giao hàng và hỗ trợ yêu cầu hóa đơn.
               </div>
-            ))}
-
-            <p>Số lượng sản phẩm: {cartCount}</p>
-
-            <h3>Tạm tính: {formatCurrency(cartTotal)}</h3>
-
-            {checkoutError && (
-              <p role="alert" style={{ color: "#ef233c" }}>
-                {checkoutError}
-              </p>
             )}
-
+            {checkoutError && (
+              <div className="co-error" role="alert">
+                {checkoutError}
+              </div>
+            )}
             <button
-              type="button"
-              onClick={handleCheckout}
-              disabled={isSubmitting || cartItems.length === 0}
+              className="pay"
+              form="shipping"
+              type="submit"
+              disabled={isSubmitting || book.busy || !quote.ready || !agreed}
             >
               {isSubmitting
-                ? "Đang xử lý đơn hàng..."
-                : "Xác nhận đặt hàng COD"}
+                ? "Đang đặt hàng…"
+                : payment === "COD"
+                  ? "Đặt hàng"
+                  : "Đặt hàng và thanh toán"}
             </button>
-
-            <Link to="/cart">Quay lại giỏ hàng</Link>
-          </aside>
+          </Summary>
         </div>
       )}
     </div>
   );
 };
-
-export default CheckoutPage;
+export default function CheckoutPage() {
+  const { user } = useAuth();
+  // ProtectedRoute đã kiểm tra đăng nhập. Chỉ khách hàng được tải địa chỉ và phương thức thanh toán.
+  if (user?.vaiTro !== "CUSTOMER") return <Navigate to="/cart" replace />;
+  return <Storefront>{() => <Checkout key={user?.cognitoSub} />}</Storefront>;
+}
