@@ -1,0 +1,19 @@
+CREATE TABLE IF NOT EXISTS lichsudonhang (
+    MaDH INT NOT NULL,
+    MaTrangThai INT NOT NULL,
+    ThoiGian DATETIME(3) NOT NULL,
+    PRIMARY KEY (MaDH, MaTrangThai),
+    FOREIGN KEY (MaDH) REFERENCES donhang(MaDH) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS vanchuyendonhang (
+    MaDH INT PRIMARY KEY,
+    DonVi VARCHAR(100),
+    MaVanDon VARCHAR(80),
+    GiaoTu DATE,
+    GiaoDen DATE,
+    XacNhanNhan DATETIME,
+    YeuCauHoTro DATETIME,
+    FOREIGN KEY (MaDH) REFERENCES donhang(MaDH) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
