@@ -10,17 +10,21 @@ public class SanPhamChiTietDTO {
 	private String tenSP;
 	private String tenHang;
 	private String tenDanhMuc;
+	private String moTa;
 
 	// Constructor
-	public SanPhamChiTietDTO(Integer maSP, String tenSP, String tenHang, String tenDanhMuc) {
+	public SanPhamChiTietDTO(Integer maSP, String tenSP, String tenHang, String tenDanhMuc, String moTa) {
 
 		this.maSP = maSP;
 		this.tenSP = tenSP;
 		this.tenHang = tenHang;
+		this.moTa = moTa;
 		this.tenDanhMuc = tenDanhMuc;
 	}
 
-	// Getter
+	public String getMoTa() {
+		return moTa;
+	}
 	public Integer getMaSP() {
 		return maSP;
 	}

@@ -33,6 +33,7 @@ import com.phoneshop.entity.TrangThaiDonHang;
 import com.phoneshop.repository.ChiTietDonHangRepository;
 import com.phoneshop.repository.DonHangRepository;
 import com.phoneshop.repository.KhachHangRepository;
+import com.phoneshop.repository.AnhRepository;
 import com.phoneshop.repository.PhanBoTonKhoRepository;
 import com.phoneshop.repository.PhienBanRepository;
 import com.phoneshop.repository.ThanhToanRepository;
@@ -45,6 +46,12 @@ import com.phoneshop.repository.TrangThaiDonHangRepository;
  */
 @Service
 public class DonHangService {
+    private static String checkedText(String value, int limit) {
+        if (value == null || value.isBlank()) return null;
+        if (value.length() > limit) throw new IllegalArgumentException("Thông tin đơn hàng quá dài.");
+        return value.strip();
+    }
+
 
     private final KhachHangRepository khachHangRepository;
     private final PhienBanRepository phienBanRepository;
@@ -54,6 +61,9 @@ public class DonHangService {
     private final ThanhToanRepository thanhToanRepository;
     private final TrangThaiDonHangRepository trangThaiDonHangRepository;
     private final GiaBanService giaBanService;
+    private final MaGiamDonService coupons;
+    private final OnlinePaymentService payments;
+    private final AnhRepository images;
     private final PhanBoTonKhoRepository phanBoTonKhoRepository;
 
     // Constructor injection.
@@ -66,6 +76,9 @@ public class DonHangService {
             ThanhToanRepository thanhToanRepository,
             TrangThaiDonHangRepository trangThaiDonHangRepository,
             GiaBanService giaBanService,
+            MaGiamDonService coupons,
+            OnlinePaymentService payments,
+            AnhRepository images,
             PhanBoTonKhoRepository phanBoTonKhoRepository) {
 
         this.khachHangRepository = khachHangRepository;
@@ -76,6 +89,9 @@ public class DonHangService {
         this.thanhToanRepository = thanhToanRepository;
         this.trangThaiDonHangRepository = trangThaiDonHangRepository;
         this.giaBanService = giaBanService;
+        this.coupons = coupons;
+        this.payments = payments;
+        this.images = images;
         this.phanBoTonKhoRepository = phanBoTonKhoRepository;
     }
 
@@ -185,6 +201,12 @@ public class DonHangService {
                     danhSachPhanBo);
         }
 
+        var discount = coupons.calculate(request.getMaUuDai(), tongTien);
+        if (discount.error() != null) throw new IllegalArgumentException(discount.error());
+        tongTien = tongTien.subtract(discount.amount());
+        if (request.getTongDuKien() != null && tongTien.compareTo(request.getTongDuKien()) != 0)
+            throw new IllegalArgumentException("Tổng tiền đã thay đổi. Vui lòng kiểm tra lại giỏ hàng.");
+
         if (tongTien.compareTo(BigDecimal.ZERO) <= 0) {
 
             throw new IllegalStateException(
@@ -195,7 +217,8 @@ public class DonHangService {
         DonHang donHang =
                 taoDonHang(request, khachHang, tongTien);
 
-        donHang = donHangRepository.save(donHang);
+        donHang = donHangRepository.saveAndFlush(donHang);
+        coupons.save(donHang.getMaDH(), discount);
 
         // Lưu chi tiết đơn hàng và phân bổ tồn kho.
         for (ChiTietDatHangRequestDTO item : danhSachSanPham) {
@@ -254,14 +277,15 @@ public class DonHangService {
             phanBoTonKhoRepository.saveAll(danhSachPhanBo);
         }
 
-        // Lưu thanh toán COD.
-        luuThanhToanCOD(donHang, tongTien);
+        String method = request.getPhuongThucThanhToan();
+        payments.register(donHang.getMaDH(),method,tongTien);
+        luuThanhToan(donHang, tongTien,method);
 
         return new DatHangResponseDTO(
                 donHang.getMaDH(),
                 donHang.getTongTien(),
                 donHang.getTrangThaiDonHang().getTenTrangThai(),
-                "COD",
+                method,
                 "CHUA_THANH_TOAN",
                 donHang.getNgayDat());
     }
@@ -280,13 +304,20 @@ public class DonHangService {
                         .findByKhachHang_MaKHOrderByNgayDatDescMaDHDesc(
                                 khachHang.getMaKH());
 
+        // Chỉ truyền mã đơn của khách đã xác thực. Cả danh sách dùng chung hai truy vấn
+        // lấy dòng sản phẩm và ảnh, thay vì gọi lại cho từng đơn và từng phiên bản.
+        var items = orderItems(danhSachDonHang.stream().map(DonHang::getMaDH).toList());
         return danhSachDonHang.stream()
-                .map(donHang -> new DonHangSummaryDTO(
+                .map(donHang -> {
+                    var summary = new DonHangSummaryDTO(
                         donHang.getMaDH(),
                         donHang.getTrangThaiDonHang()
                                 .getTenTrangThai(),
                         donHang.getTongTien(),
-                        donHang.getNgayDat()))
+                        donHang.getNgayDat());
+                    summary.setDanhSachSanPham(items.getOrDefault(donHang.getMaDH(), List.of()));
+                    return summary;
+                })
                 .toList();
     }
 
@@ -312,25 +343,14 @@ public class DonHangService {
                     "Bạn không có quyền xem đơn hàng này");
         }
 
-        List<ChiTietDonHangResponseDTO> danhSachSanPham =
-                chiTietDonHangRepository
-                        .findByDonHang_MaDHOrderByMaCTDHAsc(maDH)
-                        .stream()
-                        .map(chiTiet ->
-                                new ChiTietDonHangResponseDTO(
-                                        chiTiet.getPhienBan().getMaPB(),
-                                        chiTiet.getPhienBan()
-                                                .getSanPham().getTenSP(),
-                                        chiTiet.getSoLuong(),
-                                        chiTiet.getDonGia(),
-                                        chiTiet.getThanhTien()))
-                        .toList();
+        var danhSachSanPham = orderItems(List.of(maDH)).getOrDefault(maDH, List.of());
 
         return new DonHangDetailDTO(
                 donHang.getMaDH(),
                 donHang.getTrangThaiDonHang().getTenTrangThai(),
                 donHang.getNgayDat(),
                 donHang.getHoTenNguoiNhan(),
+                donHang.getEmailNhanHang(),
                 donHang.getSoDienThoaiNguoiNhan(),
                 donHang.getTinhThanh(),
                 donHang.getQuanHuyen(),
@@ -615,6 +635,11 @@ public class DonHangService {
         donHang.setDiaChiChiTiet(
                 request.getDiaChiChiTiet().trim());
 
+        donHang.setEmailNhanHang(checkedText(request.getEmailNhanHang(), 254));
+        donHang.setGhiChu(checkedText(request.getGhiChu(), 500));
+        donHang.setTenHoaDon(checkedText(request.getTenHoaDon(), 150));
+        donHang.setMaSoThue(checkedText(request.getMaSoThue(), 30));
+        donHang.setDiaChiHoaDon(checkedText(request.getDiaChiHoaDon(), 255));
         donHang.setTongTien(tongTien);
         donHang.setNgayDat(LocalDateTime.now());
 
@@ -657,9 +682,9 @@ public class DonHangService {
 
     // ==================== THANH TOÁN COD ====================
 
-    private void luuThanhToanCOD(
+    private void luuThanhToan(
             DonHang donHang,
-            BigDecimal tongTien) {
+            BigDecimal tongTien, String method) {
 
         if (donHang == null
                 || donHang.getMaDH() == null
@@ -674,11 +699,40 @@ public class DonHangService {
                 new ThanhToan();
 
         thanhToan.setDonHang(donHang);
-        thanhToan.setPhuongThuc("COD");
+        thanhToan.setPhuongThuc(method);
         thanhToan.setSoTien(tongTien);
         thanhToan.setTrangThai("CHUA_THANH_TOAN");
         thanhToan.setNgayThanhToan(null);
 
         thanhToanRepository.save(thanhToan);
+    }
+
+    private Map<Integer, List<ChiTietDonHangResponseDTO>> orderItems(List<Integer> ids) {
+        if (ids.isEmpty()) return Map.of();
+        var lines = chiTietDonHangRepository.findByDonHang_MaDHInOrderByMaCTDHAsc(ids);
+        if (lines.isEmpty()) return Map.of();
+
+        var variants = lines.stream().map(line -> line.getPhienBan().getMaPB()).distinct().toList();
+        Map<Integer, String> covers = new HashMap<>();
+        for (var cover : images.findCovers(variants)) {
+            covers.put(cover.getVariantId(), cover.getUrl());
+        }
+
+        Map<Integer, List<ChiTietDonHangResponseDTO>> result = new HashMap<>();
+        for (var line : lines) {
+            var variant = line.getPhienBan();
+            var product = variant.getSanPham();
+            var config = variant.getCauHinhDungLuong();
+            // Dùng giá đã chốt trên đơn, kể cả khi giá niêm yết hiện tại thay đổi.
+            var item = new ChiTietDonHangResponseDTO(
+                variant.getMaPB(), product.getTenSP(), line.getSoLuong(),
+                line.getDonGia(), line.getThanhTien(), covers.get(variant.getMaPB()),
+                variant.getMauSac().getTenMau(),
+                config == null || config.getRom() == null ? null : config.getRom().getDungLuong(),
+                product.getDanhMuc().getTenDanhMuc());
+            item.setMaSP(product.getMaSP());
+            result.computeIfAbsent(line.getDonHang().getMaDH(), key -> new ArrayList<>()).add(item);
+        }
+        return result;
     }
 }

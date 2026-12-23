@@ -11,7 +11,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import com.phoneshop.controller.DienThoaiController;
+import com.phoneshop.controller.catalog.DienThoaiController;
 import com.phoneshop.exception.GlobalExceptionHandler;
 import com.phoneshop.repository.DienThoaiRepository;
 import com.phoneshop.service.DienThoaiService;

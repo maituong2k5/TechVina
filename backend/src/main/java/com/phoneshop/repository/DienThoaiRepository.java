@@ -188,4 +188,47 @@ public class DienThoaiRepository {
                     original, price, discount, percent, rs.getInt("ramGB") + "GB",
                     rs.getInt("romGB") + "GB", rs.getLong("ton"));
     };
+
+    public record CatalogItem(SanPhamNoiBatDTO phone, LocalDateTime released,
+            long sold, String screenSize, String display, String refreshRate, String chip,
+            BigDecimal score, long reviews) {}
+
+    // Giữ từng cấu hình để lọc trước khi chọn một phiên bản đại diện cho mỗi máy.
+    public List<CatalogItem> catalog(LocalDateTime now) {
+        String sql = """
+            SELECT v.*, sp.NgayLenKe, sales.sold, specs.screenSize, specs.displayType,
+                   specs.refreshRate, specs.chip, reviews.score, reviews.total
+            FROM (
+            """ + PHIEN_BAN + """
+            ) v
+            JOIN sanpham sp ON sp.MaSP=v.MaSP
+            LEFT JOIN (
+                SELECT pb.MaSP, SUM(ct.SoLuong) sold
+                FROM chitietdonhang ct JOIN phienban pb ON pb.MaPB=ct.MaPB
+                JOIN donhang dh ON dh.MaDH=ct.MaDH
+                JOIN trangthaidonhang tt ON tt.MaTrangThai=dh.MaTrangThai
+                WHERE tt.TenTrangThai='Đã giao' GROUP BY pb.MaSP
+            ) sales ON sales.MaSP=v.MaSP
+            LEFT JOIN (
+                SELECT c.MaSP,
+                  MAX(CASE WHEN t.TenThongSo='Kích thước màn hình' THEN c.GiaTri END) screenSize,
+                  MAX(CASE WHEN t.TenThongSo='Công nghệ màn hình' THEN c.GiaTri END) displayType,
+                  MAX(CASE WHEN t.TenThongSo='Tần số quét' THEN c.GiaTri END) refreshRate,
+                  MAX(CASE WHEN t.TenThongSo='Chip xử lý (CPU)' THEN c.GiaTri END) chip
+                FROM chitietthongso c JOIN thongsokythuat t ON c.MaThongSo=t.MaThongSo
+                GROUP BY c.MaSP
+            ) specs ON specs.MaSP=v.MaSP
+            LEFT JOIN (
+                SELECT MaSP, ROUND(AVG(SoSao),1) score, COUNT(*) total
+                FROM danhgia WHERE HienThi=1 GROUP BY MaSP
+            ) reviews ON reviews.MaSP=v.MaSP
+            WHERE v.giaSauGiam > 0 AND (sp.NgayLenKe IS NULL OR sp.NgayLenKe <= :now)
+            ORDER BY v.MaSP, (v.ton>0) DESC, (v.anhDaiDien IS NOT NULL) DESC, v.giaSauGiam, v.MaPB
+            """;
+        return jdbc.query(sql, thamSoTrangChu(0, now), (rs,i) -> new CatalogItem(
+                THE_SAN_PHAM.mapRow(rs,i), rs.getObject("NgayLenKe", LocalDateTime.class),
+                rs.getLong("sold"), rs.getString("screenSize"), rs.getString("displayType"),
+                rs.getString("refreshRate"), rs.getString("chip"), rs.getBigDecimal("score"), rs.getLong("total")));
+    }
+
 }

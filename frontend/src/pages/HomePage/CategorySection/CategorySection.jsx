@@ -28,7 +28,6 @@ const CategorySection = () => {
         const data = await danhMucService.getDanhMucDangHoatDong();
 
         setDanhMucList(data);
-        console.log(data);
       } catch (error) {
         console.error("Lỗi khi lấy danh mục:", error);
         setError("Không thể tải danh sách danh mục.");

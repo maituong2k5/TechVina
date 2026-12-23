@@ -8,6 +8,35 @@ import java.util.List;
  * tự tính.
  */
 public class DatHangRequestDTO {
+    private String emailNhanHang;
+    public String getEmailNhanHang() { return emailNhanHang; }
+    public void setEmailNhanHang(String value) { emailNhanHang = value; }
+
+    private String ghiChu;
+    public String getGhiChu() { return ghiChu; }
+    public void setGhiChu(String value) { ghiChu = value; }
+
+    private String tenHoaDon;
+    public String getTenHoaDon() { return tenHoaDon; }
+    public void setTenHoaDon(String value) { tenHoaDon = value; }
+
+    private String maSoThue;
+    public String getMaSoThue() { return maSoThue; }
+    public void setMaSoThue(String value) { maSoThue = value; }
+
+    private String diaChiHoaDon;
+    public String getDiaChiHoaDon() { return diaChiHoaDon; }
+    public void setDiaChiHoaDon(String value) { diaChiHoaDon = value; }
+    private String phuongThucThanhToan = "COD";
+    public String getPhuongThucThanhToan() { return phuongThucThanhToan; }
+    public void setPhuongThucThanhToan(String method) { phuongThucThanhToan = method; }
+    private String maUuDai;
+    private java.math.BigDecimal tongDuKien;
+    public String getMaUuDai() { return maUuDai; }
+    public void setMaUuDai(String value) { maUuDai = value; }
+    public java.math.BigDecimal getTongDuKien() { return tongDuKien; }
+    public void setTongDuKien(java.math.BigDecimal value) { tongDuKien = value; }
+
 
 	// Thông tin người nhận.
 	private String hoTenNguoiNhan;

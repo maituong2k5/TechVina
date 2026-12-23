@@ -1,4 +1,3 @@
-
 package com.phoneshop.repository;
 
 import java.util.List;
@@ -100,4 +99,18 @@ public interface TonKhoRepository extends JpaRepository<TonKho, Integer> {
 			WHERE tk.maTonKho = :maTonKho
 			""")
 	Optional<TonKho> findByMaTonKhoForUpdate(@Param("maTonKho") Integer maTonKho);
+
+    interface StockTotal {
+        Integer getVariantId();
+        Long getQuantity();
+    }
+
+    // Lấy tổng tồn cho toàn bộ giỏ, phiên bản ngừng bán sẽ không có trong kết quả.
+    @Query(value = """
+        SELECT p.MaPB AS variantId, SUM(t.SoLuongTon) AS quantity
+        FROM phienban p JOIN sanpham s ON p.MaSP=s.MaSP AND s.TrangThai=1
+        JOIN tonkho t ON p.MaPB=t.MaPB
+        WHERE p.MaPB IN (:ids) GROUP BY p.MaPB
+        """, nativeQuery = true)
+    java.util.List<StockTotal> stockForCart(@Param("ids") java.util.Set<Integer> ids);
 }

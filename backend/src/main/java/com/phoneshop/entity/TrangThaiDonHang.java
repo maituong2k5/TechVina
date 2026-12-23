@@ -21,7 +21,7 @@ public class TrangThaiDonHang {
 	private Integer maTrangThai;
 
 	// Tên trạng thái đơn hàng
-	@Column(name = "TenTrangThai", nullable = false, unique = true, length = 50)
+	@Column(name = "TenTrangThai", nullable = false, unique = true, length = 30)
 	private String tenTrangThai;
 
 	// Constructor rỗng để JPA/Hibernate khởi tạo Entity

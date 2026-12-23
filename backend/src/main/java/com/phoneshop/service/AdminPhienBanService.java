@@ -228,7 +228,7 @@ public class AdminPhienBanService {
 		dto.setMaSP(phienBan.getSanPham().getMaSP());
 		dto.setTenSP(phienBan.getSanPham().getTenSP());
 
-		dto.setMaCauHinh(phienBan.getCauHinhDungLuong().getMaCHDL());
+		dto.setMaCauHinh(phienBan.getCauHinhDungLuong() == null ? null : phienBan.getCauHinhDungLuong().getMaCHDL());
 
 		dto.setMaMau(phienBan.getMauSac().getMaMauSac());
 

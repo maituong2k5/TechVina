@@ -55,8 +55,8 @@ public class PhienBan {
 
 	// @JoinColumn: Xác định cột khóa ngoại MaCHDL trong bảng PhienBan
 	// MaCHDL tham chiếu đến MaCHDL của bảng CauHinhDungLuong
-	// nullable = false: Phiên bản bắt buộc phải có cấu hình dung lượng
-	@JoinColumn(name = "MaCHDL", nullable = false)
+	// Phụ kiện không có cấu hình RAM/ROM.
+	@JoinColumn(name = "MaCHDL")
 	private CauHinhDungLuong cauHinhDungLuong;
 
 	// @ManyToOne: Thiết lập quan hệ nhiều - một với Entity MauSac

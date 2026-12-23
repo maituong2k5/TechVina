@@ -1,8 +1,8 @@
 package com.phoneshop;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.phoneshop.controller.AdminAnhController;
-import com.phoneshop.controller.AnhController;
+import com.phoneshop.controller.admin.AdminAnhController;
+import com.phoneshop.controller.catalog.AnhController;
 import com.phoneshop.service.AdminAnhService;
 import com.phoneshop.service.AnhService;
 import com.phoneshop.service.ProductImageStore;
@@ -16,10 +16,10 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.transaction.TestTransaction;
-import com.phoneshop.controller.AdminSanPhamController;
-import com.phoneshop.controller.AdminPhienBanController;
-import com.phoneshop.controller.AdminGiaBanController;
-import com.phoneshop.controller.AdminTonKhoController;
+import com.phoneshop.controller.admin.AdminSanPhamController;
+import com.phoneshop.controller.admin.AdminPhienBanController;
+import com.phoneshop.controller.admin.AdminGiaBanController;
+import com.phoneshop.controller.admin.AdminTonKhoController;
 import com.phoneshop.service.AdminPhienBanService;
 import com.phoneshop.service.AdminGiaBanService;
 import com.phoneshop.service.AdminTonKhoService;

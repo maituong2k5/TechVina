@@ -22,6 +22,8 @@ const StaffLayout = () => {
       label: "Quản lý đơn hàng",
       path: "/staff/orders",
     },
+    { label: "Đối soát VietQR", path: "/staff/chuyen-khoan" },
+    { label: "Bảo hành", path: "/staff/warranty" },
   ];
 
   return (

@@ -1,7 +1,7 @@
 package com.phoneshop;
 
-import com.phoneshop.controller.AdminThongSoController;
-import com.phoneshop.controller.ThongSoKyThuatController;
+import com.phoneshop.controller.admin.AdminThongSoController;
+import com.phoneshop.controller.catalog.ThongSoKyThuatController;
 import com.phoneshop.exception.GlobalExceptionHandler;
 import com.phoneshop.service.AdminThongSoService;
 import com.phoneshop.service.ThongSoKyThuatService;

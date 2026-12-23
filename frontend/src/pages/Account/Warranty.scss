@@ -1,0 +1,287 @@
+﻿$ink: #162c53;
+$blue: #1469da;
+$green: #10813b;
+$line: 1px solid #dde7f6;
+.tv .my-orders .warranty {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  section:first-child {
+    margin-bottom: 4px;
+  }
+  .mo-filters {
+    grid-template-columns: 1fr;
+  }
+  .bh-stats,
+  .bh-spec {
+    display: grid;
+    gap: 12px;
+    font-size: 12px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 16px;
+  }
+  .bh-stats > div {
+    background: #f7f9fc;
+    border: $line;
+    border-radius: 4px;
+    padding: 12px;
+    b {
+      display: block;
+      font-size: 22px;
+      color: $ink;
+      line-height: 28px;
+      margin-top: 4px;
+    }
+    svg {
+      float: right;
+      background: #eaf3ff;
+      color: $blue;
+      width: 36px;
+      height: 36px;
+      padding: 8px;
+      margin-top: 7px;
+      border-radius: 4px;
+    }
+    &:nth-child(2) {
+      b,
+      svg {
+        color: $green;
+      }
+      svg {
+        background: #ecfdf5;
+      }
+    }
+    &:last-child {
+      b,
+      svg {
+        color: #50627e;
+      }
+      svg {
+        background: white;
+        border: $line;
+      }
+    }
+  }
+  .bh-product {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: $line;
+    font-size: 13px;
+    > img,
+    > svg {
+      flex: none;
+      width: 64px;
+      height: 64px;
+      object-fit: contain;
+      border: $line;
+      border-radius: 4px;
+      padding: 4px;
+    }
+    strong {
+      display: block;
+      font-size: 16px;
+      margin-bottom: 3px;
+    }
+    > div > div {
+      font-size: 12px;
+      margin-top: 3px;
+    }
+    a,
+    b {
+      color: $ink;
+      font-weight: 700;
+    }
+    i {
+      border-left: $line;
+      margin: 0 8px;
+    }
+    > span {
+      margin-left: auto;
+    }
+  }
+  .bh-product > span,
+  td span {
+    font-size: 12px;
+    white-space: nowrap;
+    display: inline-block;
+    padding: 4px 8px;
+    line-height: 16px;
+    border-radius: 4px;
+    background: #f7f9fc;
+    border: $line;
+    &.green {
+      background: #ecfdf5;
+      color: $green;
+      border-color: transparent;
+    }
+    &.waiting {
+      background: #fff9ea;
+      border-color: #f6aa29;
+      color: #935200;
+    }
+  }
+  .bh-spec {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 12px 0;
+    color: #617495;
+    b {
+      display: block;
+      font-weight: 500;
+      color: $ink;
+      margin-top: 3px;
+      font-size: 13px;
+    }
+  }
+  .bh-time {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    .active {
+      color: $green;
+    }
+  }
+  .bh-bar {
+    height: 6px;
+    background: #f7f9fc;
+    border: $line;
+    overflow: hidden;
+    border-radius: 8px;
+    margin-top: 3px;
+    div {
+      height: 100%;
+      background: $green;
+    }
+  }
+  .mo-actions {
+    border-top: $line;
+    justify-content: flex-end;
+    padding-top: 12px;
+    margin-top: 12px;
+  }
+  h2 {
+    font-size: 18px;
+    margin: 0 0 4px;
+    font-weight: 700;
+    color: $ink;
+  }
+  .bh-requests {
+    margin-top: 4px;
+    font-size: 13px;
+    button {
+      color: $blue;
+    }
+  }
+  .bh-table {
+    overflow: auto;
+    margin-top: 12px;
+    border-top: $line;
+    padding-top: 10px;
+    table {
+      width: 100%;
+      min-width: 690px;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      text-align: left;
+      padding: 12px 8px 12px 0;
+      border-bottom: $line;
+      &:last-child {
+        text-align: right;
+        padding-right: 0;
+      }
+    }
+    th {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 8px 0;
+    }
+    tr:last-child td {
+      border: none;
+    }
+    strong {
+      font-size: 14px;
+    }
+  }
+  dialog {
+    margin: auto;
+    color: $ink;
+    border: $line;
+    border-radius: 6px;
+    padding: 24px;
+    width: min(460px, 94vw);
+    max-height: 92dvh;
+    &::backdrop {
+      background: #091e3b77;
+    }
+    > div {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      border-bottom: $line;
+      padding-bottom: 12px;
+    }
+    p {
+      margin-bottom: 10px;
+      white-space: pre-wrap;
+    }
+    a {
+      color: $blue;
+    }
+    form,
+    label,
+    textarea {
+      display: block;
+      width: 100%;
+    }
+    textarea {
+      padding: 10px;
+      border: $line;
+      border-radius: 4px;
+      margin: 6px 0 12px;
+    }
+    .primary {
+      color: white;
+      background: $blue;
+      border-radius: 4px;
+      padding: 10px 16px;
+    }
+    [role="alert"] {
+      color: #bd2718;
+    }
+  }
+  @media (max-width: 720px) {
+    .bh-product {
+      flex-wrap: wrap;
+      gap: 8px;
+      > div {
+        flex: 1;
+        min-width: 140px;
+      }
+      > span {
+        margin: 0;
+      }
+    }
+    .bh-spec {
+      grid-template-columns: 1fr 1fr;
+    }
+    .bh-stats {
+      gap: 5px;
+      > div {
+        padding: 7px;
+        font-size: 11px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        svg {
+          display: none;
+        }
+      }
+    }
+    .mo-actions button {
+      font-size: 12px;
+    }
+  }
+}

@@ -1,34 +1,14 @@
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+﻿import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import RoleBasedRoute from "./RoleBasedRoute";
 
-/**
- * ProtectedRoute
- *
- * Chức năng:
- * - Kiểm tra trạng thái đăng nhập.
- * - Chờ Cognito kiểm tra phiên đăng nhập.
- * - Nếu chưa đăng nhập, chuyển đến trang Login.
- * - Nếu đã đăng nhập, cho phép truy cập trang con.
- */
-const ProtectedRoute = () => {
-  // Lấy trạng thái xác thực từ AuthContext.
+// Chờ khôi phục phiên trước khi chuyển hướng để F5 không làm mất trang đang xem.
+// Quyền trên giao diện chỉ điều khiển điều hướng. API vẫn phải kiểm tra từng yêu cầu.
+export default function ProtectedRoute({ roles }) {
   const { isAuthenticated, isLoading } = useAuth();
-
-  // Lưu lại URL người dùng đang muốn truy cập.
   const location = useLocation();
-
-  // Bước 1: Chờ Cognito hoàn tất kiểm tra phiên đăng nhập.
-  if (isLoading) {
-    return <div>Đang kiểm tra đăng nhập...</div>;
-  }
-
-  // Bước 2: Nếu chưa đăng nhập, chuyển đến trang Login.
-  if (!isAuthenticated) {
+  if (isLoading) return <div role="status">Đang kiểm tra đăng nhập…</div>;
+  if (!isAuthenticated)
     return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
-  // Bước 3: Đã đăng nhập, cho phép hiển thị trang con.
-  return <Outlet />;
-};
-
-export default ProtectedRoute;
+  return roles ? <RoleBasedRoute allowedRoles={roles} /> : <Outlet />;
+}

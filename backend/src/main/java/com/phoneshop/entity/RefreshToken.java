@@ -27,10 +27,10 @@ public class RefreshToken {
 	@Column(name = "MaRefreshToken")
 	private Integer maRefreshToken;
 
-	// Khách hàng sở hữu Refresh Token.
+	// Token nhân viên dùng MaNhanVien nên MaKH được phép NULL.
 	// Một khách hàng có thể có nhiều Refresh Token.
 	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "MaKH", nullable = false)
+	@JoinColumn(name = "MaKH")
 	private KhachHang khachHang;
 
 	// Nhân viên sở hữu Refresh Token.

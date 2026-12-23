@@ -1,0 +1,85 @@
+﻿.tv .payment-panel {
+  margin: 32px auto 64px;
+  width: min(94%, 540px);
+  background: white;
+  border: 1px solid #dde7f6;
+  border-radius: 6px;
+  padding: clamp(16px, 4vw, 32px);
+  text-align: center;
+  font-size: 14px;
+  h1 {
+    font-size: 22px;
+    margin: 12px 0;
+  }
+  p {
+    margin: 10px 0;
+  }
+  > svg {
+    font-size: 34px;
+    color: #1469da;
+  }
+  > svg.paid {
+    color: #008538;
+  }
+  .amount {
+    font-size: 24px;
+    color: #df291a;
+  }
+  .qr-code {
+    margin: 12px auto;
+    max-width: 280px;
+    border: 1px solid #dde7f6;
+    border-radius: 8px;
+    padding-top: 10px;
+    strong {
+      color: #125a94;
+      font-size: 16px;
+    }
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+  }
+  dl {
+    background: #f5f8fc;
+    border-radius: 5px;
+    padding: 10px;
+  }
+  dl div {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 6px;
+  }
+  dt {
+    font-weight: 400;
+  }
+  dd {
+    margin: 0;
+    color: #162c53;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  a,
+  button:not(.btn-close) {
+    color: #1469da;
+    font-weight: 600;
+  }
+  button svg {
+    margin-left: 6px;
+  }
+  .go {
+    display: block;
+    color: white;
+    background: #1469da;
+    padding: 12px;
+    border-radius: 4px;
+    margin: 14px auto;
+    &:hover {
+      color: white;
+      background: #1057b7;
+    }
+  }
+}

@@ -110,6 +110,9 @@ public class SecurityConfig {
             auth.dispatcherTypeMatchers(DispatcherType.ERROR)
                     .permitAll();
 
+            auth.requestMatchers(HttpMethod.POST, "/api/gio-hang/bao-gia").permitAll();
+
+            auth.requestMatchers("/api/thanh-toan/**").hasRole(RoleConfig.CUSTOMER);
             // ================= HEALTH CHECK =================
 
             auth.requestMatchers(
@@ -141,14 +144,19 @@ public class SecurityConfig {
             auth.requestMatchers(
                     HttpMethod.GET,
                     "/api/san-pham",
+                    "/api/san-pham/danh-sach",
                     "/api/san-pham/ban-chay",
                     "/api/san-pham/moi",
                     "/api/san-pham/flash-sale",
                     "/api/hang/active",
+                    "/api/hoi-dap/*",
+                    "/api/danh-gia/anh/*",
                     "/api/danh-gia/*/thong-ke",
+                    "/api/danh-gia/*",
                     "/api/san-pham/noi-bat",
                     "/api/san-pham/*/chi-tiet",
                     "/api/san-pham/*/phien-ban",
+                    "/api/san-pham/*/phu-kien",
                     "/api/phien-ban/*/anh",
                     "/api/product-images/*",
                     "/api/danh-muc/active",
@@ -215,6 +223,7 @@ public class SecurityConfig {
 
             // API đặt hàng và xem đơn hàng cá nhân
             auth.requestMatchers(
+                    "/api/dia-chi", "/api/dia-chi/**",
                     "/api/don-hang",
                     "/api/don-hang/**")
                     .hasRole(RoleConfig.CUSTOMER);
@@ -222,6 +231,10 @@ public class SecurityConfig {
             // ================= MẶC ĐỊNH =================
 
             // Chặn những API chưa được khai báo quyền
+            auth.requestMatchers(HttpMethod.PUT, "/api/danh-gia/*", "/api/danh-gia/*/huu-ich").hasRole(RoleConfig.CUSTOMER);
+            auth.requestMatchers(HttpMethod.POST, "/api/hoi-dap/*").hasRole(RoleConfig.CUSTOMER);
+            auth.requestMatchers(HttpMethod.POST, "/api/hoi-dap/*/*/tra-loi")
+                    .hasAnyRole(RoleConfig.CUSTOMER, RoleConfig.STAFF, RoleConfig.ADMIN);
             auth.anyRequest().denyAll();
         });
 

@@ -251,6 +251,11 @@ public class AdminDonHangService {
 
         } else {
 
+            var payment = thanhToanRepository.findByDonHang_MaDH(maDH)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Thiếu thông tin thanh toán"));
+            if (!"COD".equals(payment.getPhuongThuc()) && !"DA_THANH_TOAN".equals(payment.getTrangThai()))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Đơn trả trước chưa nhận được tiền.");
+
             // Kiểm tra quy trình chuyển trạng thái thông thường
             if (!kiemTraChuyenTrangThai(
                     trangThaiHienTai,
@@ -264,6 +269,7 @@ public class AdminDonHangService {
 
         // Cập nhật trạng thái đơn hàng
         donHang.setTrangThaiDonHang(trangThai);
+        donHangRepository.recordStatus(donHang.getMaDH(), trangThai.getMaTrangThai());
 
         DonHang donHangDaLuu =
                 donHangRepository.saveAndFlush(donHang);
@@ -302,13 +308,7 @@ public class AdminDonHangService {
                         HttpStatus.CONFLICT,
                         "Đơn hàng chưa có thông tin thanh toán"));
 
-        // Chỉ hỗ trợ hủy đơn COD
-        if (!COD.equals(thanhToan.getPhuongThuc())) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Chỉ hỗ trợ hủy đơn hàng thanh toán COD");
-        }
+        // Đơn chưa thanh toán được phép hủy và hoàn kho.
 
         // Không cho phép hủy đơn đã thanh toán
         if (!CHUA_THANH_TOAN.equals(thanhToan.getTrangThai())

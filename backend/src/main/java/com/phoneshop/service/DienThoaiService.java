@@ -59,4 +59,10 @@ public class DienThoaiService {
         }
         return repository.timKiem(keyword, hang, minPrice, maxPrice, sort, page, size, LocalDateTime.now());
     }
+
+    @Transactional(readOnly = true)
+    public List<DienThoaiRepository.CatalogItem> catalog() {
+        return repository.catalog(LocalDateTime.now());
+    }
+
 }

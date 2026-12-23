@@ -1,47 +1,56 @@
-import Table from "react-bootstrap/Table";
-import React from "react";
-
+import { useState } from "react";
 import "./TechnicalSpecifications.scss";
 
-/**
- * Component hiển thị thông số kỹ thuật theo từng nhóm.
- *
- * @param {Object} props
- * @param {Array} props.danhSachThongSo - Danh sách nhóm thông số.
- */
-const TechnicalSpecifications = ({ danhSachThongSo }) => {
+export default function TechnicalSpecifications({
+  rows,
+  loading,
+  failed,
+  onRetry,
+}) {
+  const [expanded, setExpanded] = useState(false);
   return (
     <section className="technical-specifications">
-      <h3 className="technical-specifications__title">Thông số kỹ thuật</h3>
-
-      <Table responsive className="technical-specifications__table">
-        <tbody>
-          {danhSachThongSo.map((nhom, index) => (
-            // Fragment có key để React nhận diện từng nhóm.
-            <React.Fragment key={`${nhom.tenNhom}-${index}`}>
-              {/* Hàng tiêu đề nhóm */}
-              <tr className="technical-specifications__group">
-                <td colSpan={2}>{nhom.tenNhom}</td>
+      <h2>Thông số kỹ thuật</h2>
+      {loading && <p role="status">Đang tải thông số…</p>}
+      {failed && (
+        <p role="alert">
+          Không thể tải đầy đủ thông số.{" "}
+          <button onClick={onRetry}>Thử lại</button>
+        </p>
+      )}
+      {!loading && !failed && !rows.length && <p>Chưa có thông số kỹ thuật.</p>}
+      {!!rows.length && (
+        <div className="spec-frame">
+          <table id="spec-table" aria-label="Thông số kỹ thuật">
+            <thead>
+              <tr>
+                <th scope="col">Thông số</th>
+                <th scope="col">Chi tiết</th>
               </tr>
-
-              {/* Các thông số thuộc nhóm */}
-              {nhom.danhSachThongSo.map((thongSo, index) => (
-                <tr key={`${nhom.tenNhom}-${thongSo.tenThongSo}-${index}`}>
-                  <td className="technical-specifications__name">
-                    {thongSo.tenThongSo}
-                  </td>
-
-                  <td className="technical-specifications__value">
-                    {thongSo.giaTri}
-                  </td>
-                </tr>
-              ))}
-            </React.Fragment>
-          ))}
-        </tbody>
-      </Table>
+            </thead>
+            <tbody>
+              {rows
+                .slice(0, expanded ? rows.length : 10)
+                .map(({ label, value }, i) => (
+                  <tr key={label + i}>
+                    <th scope="row">{label}</th>
+                    <td>{value}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {rows.length > 10 && (
+        <button
+          className="mt-3 w-100"
+          aria-controls="spec-table"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Thu gọn" : "Xem đầy đủ thông số (" + rows.length + ")"}
+        </button>
+      )}
     </section>
   );
-};
-
-export default TechnicalSpecifications;
+}

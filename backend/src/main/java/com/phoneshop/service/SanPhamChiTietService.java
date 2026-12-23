@@ -34,6 +34,6 @@ public class SanPhamChiTietService {
 
 		// Chuyển Entity sang DTO.
 		return new SanPhamChiTietDTO(sanPham.getMaSP(), sanPham.getTenSP(), sanPham.getHang().getTenHang(),
-				sanPham.getDanhMuc().getTenDanhMuc());
+				sanPham.getDanhMuc().getTenDanhMuc(), sanPham.getMoTa());
 	}
 }

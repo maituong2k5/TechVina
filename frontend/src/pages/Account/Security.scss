@@ -1,0 +1,170 @@
+﻿$ink: #162c53;
+$blue: #1469da;
+$line: 1px solid #dde7f6;
+.tv .my-orders .account-security {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  h2 {
+    font-size: 18px;
+    line-height: 26px;
+    font-weight: 700;
+    margin: 0 0 16px;
+    padding-bottom: 12px;
+    border-bottom: $line;
+    color: $ink;
+  }
+  .security-row,
+  dialog > div,
+  form > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .security-row {
+    font-size: 13px;
+    line-height: 19px;
+    > div {
+      flex: 1 1 240px;
+      max-width: 580px;
+    }
+    strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 600;
+    }
+    > span {
+      font-size: 12px;
+      background: #f7f9fc;
+      border: $line;
+      line-height: 16px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-weight: 500;
+      align-self: flex-start;
+    }
+    .verified {
+      color: #10813b;
+      background: #ecfdf5;
+      border: none;
+    }
+    + .security-row {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: $line;
+    }
+  }
+  section:nth-child(2) .security-row {
+    font-size: 14px;
+    strong {
+      font-size: 13px;
+      line-height: 18px;
+    }
+    > span {
+      align-self: center;
+    }
+  }
+  button,
+  a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #ccdaee;
+    background: white;
+    color: $ink;
+    font-weight: 500;
+    font-size: 13px;
+    min-height: 40px;
+    border-radius: 4px;
+    padding: 8px 16px;
+    &:hover {
+      color: $blue;
+      border-color: $blue;
+      background: #f3f8ff;
+    }
+    &.danger {
+      border-color: #e42918;
+      color: #d62515;
+      &:hover {
+        background: #fff2f1;
+      }
+    }
+    &.primary {
+      color: white;
+      background: $blue;
+    }
+    &:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+  }
+  [role="status"] {
+    color: #10813b;
+    margin: 12px 0 0;
+  }
+  [role="alert"] {
+    color: #bc2719;
+  }
+  dialog {
+    margin: auto;
+    width: min(440px, 94vw);
+    max-height: 92dvh;
+    padding: 24px;
+    color: $ink;
+    border: $line;
+    border-radius: 6px;
+    &::backdrop {
+      background: #091e3b77;
+    }
+    > div {
+      flex-wrap: nowrap;
+      border-bottom: $line;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+    h2 {
+      border: none;
+      margin: 0;
+      padding: 0;
+    }
+    > div button {
+      border: none;
+      padding: 6px;
+      min-height: 28px;
+      font-size: 18px;
+    }
+    form,
+    label,
+    input {
+      display: block;
+      width: 100%;
+    }
+    label {
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    input {
+      border: $line;
+      border-radius: 4px;
+      margin-top: 4px;
+      height: 42px;
+      padding: 0 10px;
+      font-size: 16px;
+    }
+    form > div {
+      justify-content: flex-end;
+    }
+  }
+  @media (max-width: 520px) {
+    .security-row > div {
+      flex-basis: 100%;
+    }
+    dialog {
+      padding: 16px;
+    }
+  }
+}

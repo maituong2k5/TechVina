@@ -55,8 +55,8 @@ public class PhienBanMuaHangService {
 
 			// Tạo DTO với thông tin phiên bản.
 			PhienBanMuaHangDTO dto = new PhienBanMuaHangDTO(maPB, phienBan.getSku(),
-					phienBan.getCauHinhDungLuong().getRam().getDungLuong(),
-					phienBan.getCauHinhDungLuong().getRom().getDungLuong(), phienBan.getMauSac().getTenMau(), giaGoc,
+					phienBan.getCauHinhDungLuong() == null ? null : phienBan.getCauHinhDungLuong().getRam().getDungLuong(),
+					phienBan.getCauHinhDungLuong() == null ? null : phienBan.getCauHinhDungLuong().getRom().getDungLuong(), phienBan.getMauSac().getTenMau(), giaGoc,
 					soLuongTon);
 
 			// Trường hợp chưa có giá bán hợp lệ.

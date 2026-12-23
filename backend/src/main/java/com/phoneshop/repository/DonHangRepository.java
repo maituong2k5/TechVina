@@ -20,6 +20,10 @@ import jakarta.persistence.LockModeType;
 public interface DonHangRepository
         extends JpaRepository<DonHang, Integer> {
 
+    @org.springframework.data.jpa.repository.Modifying
+    @Query(value = "INSERT INTO lichsudonhang(MaDH,MaTrangThai,ThoiGian) VALUES (?1,?2,CURRENT_TIMESTAMP(3)) ON DUPLICATE KEY UPDATE ThoiGian=CURRENT_TIMESTAMP(3)", nativeQuery = true)
+    void recordStatus(Integer orderId, Integer status);
+
     // ================= CUSTOMER =================
 
     List<DonHang> findByKhachHang_MaKHOrderByNgayDatDescMaDHDesc(

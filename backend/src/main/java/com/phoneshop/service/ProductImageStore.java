@@ -31,7 +31,7 @@ public class ProductImageStore {
         root = Path.of(directory).toAbsolutePath().normalize();
     }
 
-    private BufferedImage decode(MultipartFile file) {
+    static BufferedImage decode(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tệp ảnh trống");
         }
@@ -63,7 +63,7 @@ public class ProductImageStore {
         }
     }
 
-    private ResponseStatusException invalidImage() {
+    private static ResponseStatusException invalidImage() {
         return new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Cần ảnh JPEG, PNG hoặc WebP hợp lệ");
     }
 

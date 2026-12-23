@@ -9,10 +9,11 @@ import "./ProductGallery.scss";
 /**
  * Component hiển thị thư viện hình ảnh sản phẩm.
  */
-const ProductGallery = (
-  { selectedMaPB, danhSachAnh = [] },
+const ProductGallery = ({
+  danhSachAnh = [],
   loadingAnh = false,
-) => {
+  overviewPhoto,
+}) => {
   // Vị trí ảnh lớn đang được chọn.
   const [anhHienTai, setAnhHienTai] = useState(0);
   // Theo dõi trạng thái mở/đóng cửa sổ phóng to ảnh.
@@ -23,7 +24,7 @@ const ProductGallery = (
 
   // Theo dõi khả năng cuộn của danh sách ảnh nhỏ.
   const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(true);
+  const [canScrollRight, setCanScrollRight] = useState(false);
 
   // Theo dõi trạng thái kéo danh sách ảnh.
   const isDraggingRef = useRef(false);
@@ -126,9 +127,9 @@ const ProductGallery = (
     });
   }, [anhHienTai]);
 
+  useEffect(updateScrollButtons, [danhSachAnh]);
   return (
     <div className="product-gallery">
-      {/* Khu vực ảnh sản phẩm lớn */}
       {/* Khu vực ảnh sản phẩm lớn */}
       <div className="product-gallery__main">
         {loadingAnh ? (
@@ -141,7 +142,7 @@ const ProductGallery = (
               onSelect={(selectedIndex) => setAnhHienTai(selectedIndex)}
               indicators={false}
               interval={null}
-              controls={true}
+              controls={false}
               wrap={false}
             >
               {danhSachAnh.map((anh, index) => (
@@ -176,6 +177,11 @@ const ProductGallery = (
         )}
       </div>
 
+      {overviewPhoto && danhSachAnh[anhHienTai] === overviewPhoto && (
+        <div className="text-center mt-2">
+          Ảnh tổng quan dòng máy, màu thực tế tùy phiên bản.
+        </div>
+      )}
       {/* Băng chuyền ảnh thu nhỏ */}
       {!loadingAnh && danhSachAnh.length > 0 && (
         <div className="product-gallery__thumbnail-wrapper">

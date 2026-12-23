@@ -1,3 +1,5 @@
+import { groupItems, available } from "../features/cart/cartGroups";
+import { useCartQuote } from "../features/cart/useCartQuote";
 import React, { createContext, useContext, useEffect, useState } from "react";
 
 // Tạo Context để chia sẻ dữ liệu giỏ hàng giữa các component.
@@ -57,7 +59,9 @@ export const CartProvider = ({ children }) => {
           item.maPB === product.maPB
             ? {
                 ...item,
-                gia: product.gia,
+                ...product,
+                selected: true,
+                parentPB: existingItem.parentPB ?? product.parentPB,
                 soLuongTon,
                 quantity: Math.min(item.quantity + quantity, soLuongTon),
               }
@@ -82,9 +86,23 @@ export const CartProvider = ({ children }) => {
     setCartItems((prevItems) => prevItems.filter((item) => item.maPB !== maPB));
   };
 
-  // Xóa toàn bộ giỏ hàng sau khi đặt hàng thành công.
-  const clearCart = () => {
-    setCartItems([]);
+  const selectItems = (ids, selected) => {
+    setCartItems((items) =>
+      items.map((item) =>
+        ids.includes(item.maPB) ? { ...item, selected } : item,
+      ),
+    );
+  };
+
+  const removePurchased = (purchased) => {
+    setCartItems((items) =>
+      items.flatMap((item) => {
+        const bought = purchased.find((p) => p.maPB === item.maPB);
+        if (!bought) return [item];
+        const quantity = item.quantity - bought.quantity;
+        return quantity > 0 ? [{ ...item, quantity }] : [];
+      }),
+    );
   };
 
   // Cập nhật số lượng nhưng không vượt quá tồn kho.
@@ -110,10 +128,15 @@ export const CartProvider = ({ children }) => {
     );
   };
 
-  // Tổng số sản phẩm trong giỏ hàng, tính cả số lượng từng sản phẩm.
-  const cartCount = cartItems.reduce((total, item) => total + item.quantity, 0);
-  // Tính tổng tiền giỏ hàng theo giá bán sau giảm.
-  const cartTotal = cartItems.reduce(
+  const quote = useCartQuote(cartItems, setCartItems);
+  const groups = groupItems(cartItems);
+  const cartCount = groups.reduce((sum, group) => sum + group.item.quantity, 0);
+  // Số trên biểu tượng giỏ tính theo nhóm. Tổng tiền tính từng dòng được chọn,
+  // bao gồm phụ kiện và loại trừ dòng vượt tồn kho.
+  const selectedItems = cartItems.filter(
+    (item) => item.selected !== false && available(item),
+  );
+  const cartTotal = selectedItems.reduce(
     (total, item) => total + Number(item.gia ?? 0) * item.quantity,
     0,
   );
@@ -123,11 +146,16 @@ export const CartProvider = ({ children }) => {
       value={{
         cartItems,
         cartCount,
+        groups,
+        quote,
+        payable: cartTotal - quote.discount,
         cartTotal,
         addToCart,
         removeFromCart,
         updateQuantity,
-        clearCart,
+        selectedItems,
+        selectItems,
+        removePurchased,
       }}
     >
       {children}

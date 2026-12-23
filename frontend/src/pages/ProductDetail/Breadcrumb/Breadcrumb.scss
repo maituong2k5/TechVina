@@ -1,54 +1,28 @@
-/* ==============================
-   BREADCRUMB
-================================ */
-
-.breadcrumb {
-  margin: 20px 0;
-  font-size: 14px;
-}
-
-/* Danh sách đường dẫn */
-.breadcrumb__list {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-
+.tv .pd .breadcrumb {
+  button:not(.product-gallery__scroll-button) {
+    border: 0;
+    padding: 0;
+    font-weight: 400;
+    background: transparent;
+    color: #465a79;
+  }
   margin: 0;
   padding: 0;
-
-  list-style: none;
-}
-
-/* Từng phần tử */
-.breadcrumb__item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-
-  color: #6b7280;
-}
-
-/* Liên kết điều hướng */
-.breadcrumb__item a {
-  color: #64748b;
-  text-decoration: none;
-
-  transition: color 0.2s ease;
-}
-
-/* Hiệu ứng khi di chuột */
-.breadcrumb__item a:hover {
-  color: #7c3aed;
-}
-
-/* Dấu phân cách */
-.breadcrumb__separator {
-  color: #9ca3af;
-}
-
-/* Trang hiện tại */
-.breadcrumb__current {
-  color: #172554;
-  font-weight: 600;
+  &__list {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+  }
+  a {
+    color: #465a79;
+  }
+  &__separator {
+    margin-left: 10px;
+  }
+  &__current {
+    font-weight: 500;
+    color: #162c53;
+  }
 }

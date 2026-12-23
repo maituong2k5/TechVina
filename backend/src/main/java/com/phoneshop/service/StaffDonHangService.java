@@ -241,7 +241,12 @@ public class StaffDonHangService {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Vui lòng sử dụng chức năng hủy đơn hàng");
 		}
 
-		// Kiểm tra quy tắc chuyển trạng thái.
+		var payment = thanhToanRepository.findByDonHang_MaDH(maDH)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Thiếu thông tin thanh toán"));
+            if (!"COD".equals(payment.getPhuongThuc()) && !"DA_THANH_TOAN".equals(payment.getTrangThai()))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Đơn trả trước chưa nhận được tiền.");
+
+            // Kiểm tra quy tắc chuyển trạng thái.
 		if (!kiemTraChuyenTrangThai(trangThaiHienTai, trangThaiMoi)) {
 
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Không thể chuyển sang trạng thái này");
@@ -254,6 +259,7 @@ public class StaffDonHangService {
 		}
 
 		donHang.setTrangThaiDonHang(trangThai);
+		donHangRepository.recordStatus(donHang.getMaDH(), trangThai.getMaTrangThai());
 
 		DonHang donHangDaCapNhat = donHangRepository.save(donHang);
 
@@ -269,7 +275,17 @@ public class StaffDonHangService {
 		// Kiểm tra tài khoản nhân viên đang hoạt động.
 		nhanVienAccessService.kiemTraNhanVienHoatDong(cognitoSub);
 
-		// Kiểm tra mã đơn hàng.
+		return cancelLocked(maDH, null);
+    }
+
+    @Transactional
+    public void cancelByCustomer(Integer maDH, String subject) {
+        if (subject == null || subject.isBlank()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        cancelLocked(maDH, subject);
+    }
+
+    private StaffDonHangDTO cancelLocked(Integer maDH, String customer) {
+        // Kiểm tra mã đơn hàng.
 		if (maDH == null || maDH <= 0) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mã đơn hàng không hợp lệ");
 		}
@@ -278,7 +294,14 @@ public class StaffDonHangService {
 		DonHang donHang = donHangRepository.findByMaDHForUpdate(maDH)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đơn hàng"));
 
-		// Lấy trạng thái hiện tại.
+		if (customer != null) {
+            var owner = donHang.getKhachHang();
+            if (owner == null || !customer.equals(owner.getCognitoSub()) || !Boolean.TRUE.equals(owner.getTrangThai()))
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            if (donHang.getTrangThaiDonHang().getMaTrangThai() != 1)
+                throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+        // Lấy trạng thái hiện tại.
 		Integer trangThaiHienTai = donHang.getTrangThaiDonHang().getMaTrangThai();
 
 		// Đơn hàng đã hủy thì không hoàn kho lần nữa.
@@ -295,10 +318,7 @@ public class StaffDonHangService {
 		ThanhToan thanhToan = thanhToanRepository.findByDonHang_MaDH(maDH).orElseThrow(
 				() -> new ResponseStatusException(HttpStatus.CONFLICT, "Đơn hàng không có thông tin thanh toán"));
 
-		// Chỉ hỗ trợ hủy đơn hàng thanh toán COD.
-		if (!"COD".equals(thanhToan.getPhuongThuc())) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Phương thức thanh toán chưa hỗ trợ hủy đơn hàng");
-		}
+		// Đơn chưa thanh toán được phép hủy và hoàn kho.
 
 		// Chỉ cho phép hủy đơn hàng chưa thanh toán.
 		if (!"CHUA_THANH_TOAN".equals(thanhToan.getTrangThai())) {
@@ -416,6 +436,7 @@ public class StaffDonHangService {
 
 		// Cập nhật trạng thái đơn hàng.
 		donHang.setTrangThaiDonHang(trangThaiDaHuy);
+		donHangRepository.recordStatus(donHang.getMaDH(), trangThaiDaHuy.getMaTrangThai());
 
 		// Lưu đơn hàng.
 		donHangRepository.save(donHang);
@@ -458,7 +479,7 @@ public class StaffDonHangService {
 		ThanhToan thanhToan = thanhToanRepository.findByDonHang_MaDH(donHang.getMaDH()).orElseThrow(
 				() -> new ResponseStatusException(HttpStatus.CONFLICT, "Đơn hàng không có thông tin thanh toán"));
 
-		// Hiện tại chỉ hỗ trợ xác nhận thanh toán COD.
+		if (!"COD".equals(thanhToan.getPhuongThuc()) && "DA_THANH_TOAN".equals(thanhToan.getTrangThai())) return;
 		if (!"COD".equals(thanhToan.getPhuongThuc())) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Chưa hỗ trợ xác nhận phương thức thanh toán này");
 		}

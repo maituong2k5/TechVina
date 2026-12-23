@@ -10,7 +10,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
- * Entity ánh xạ với bảng DiaChi. Lưu các địa chỉ giao hàng của khách hàng.
+ * Ánh xạ JPA cho thông tin giao hàng cơ bản. DiaChiService dùng JDBC để đọc thêm
+ * nhãn, mã địa giới và email. Địa chỉ sau sáp nhập không cần QuanHuyen.
  */
 @Entity
 @Table(name = "diachi")

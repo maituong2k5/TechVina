@@ -11,7 +11,7 @@ import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import com.phoneshop.controller.HangController;
+import com.phoneshop.controller.catalog.HangController;
 import com.phoneshop.repository.HangCongKhaiRepository;
 
 class HangTest {

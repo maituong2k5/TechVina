@@ -1,4 +1,6 @@
-import { createContext, useContext, useEffect } from "react";
+import { cognitoAuthConfig } from "../services/authConfig";
+import { createContext, useContext, useEffect, useState } from "react";
+import api from "../services/api";
 
 // Hook lấy thông tin xác thực từ Amazon Cognito.
 import { useAuth as useCognitoAuth } from "react-oidc-context";
@@ -23,6 +25,10 @@ export const AuthProvider = ({ children }) => {
 
   // Lấy thông tin người dùng từ ID Token.
   const profile = cognito.user?.profile;
+  const [saved, setSaved] = useState(null);
+  const [attempt, retry] = useState(0);
+  const customer =
+    accessToken && saved?.token === accessToken ? saved.data : null;
 
   // Lấy danh sách nhóm người dùng.
   const tokenGroups = profile?.["cognito:groups"];
@@ -50,17 +56,35 @@ export const AuthProvider = ({ children }) => {
       return;
     }
 
+    let active = true;
     const dongBoKhachHang = async () => {
       try {
-        const result = await createCustomerIfMissing(accessToken);
-        console.log("Đã liên kết khách hàng với MySQL:", result);
-      } catch (error) {
-        console.error("Không thể liên kết khách hàng với MySQL:", error);
+        // Lần đăng nhập đầu có thể chưa có bản ghi MySQL. Phải liên kết
+        // CognitoSub trước khi đọc hồ sơ, kể cả khi đã lấy được email từ token.
+        await createCustomerIfMissing(accessToken);
+        if (!active) return;
+        const data = await api("/api/khach-hang/ho-so", {
+          headers: { Authorization: "Bearer " + accessToken },
+          cache: "no-store",
+        });
+        if (active) setSaved({ token: accessToken, data });
+      } catch {
+        if (active) setSaved({ token: accessToken, error: true });
       }
     };
 
     dongBoKhachHang();
-  }, [isAuthenticated, accessToken, vaiTro]);
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, accessToken, vaiTro, attempt]);
+
+  // MySQL gán tên tạm "Khách hàng" khi liên kết Cognito lần đầu.
+  const displayName = [
+    customer?.hoTen,
+    profile?.name,
+    [profile?.family_name, profile?.given_name].filter(Boolean).join(" "),
+  ].map((name) => name?.trim()).find((name) => name && name !== "Khách hàng");
 
   // Tạo thông tin người dùng cho TechVina.
   const user =
@@ -70,7 +94,14 @@ export const AuthProvider = ({ children }) => {
           cognitoSub: profile.sub,
 
           // Thông tin hiển thị.
-          hoTen: profile.name || profile.email || "Người dùng",
+          displayName: displayName || profile.email?.split("@")[0] || "Tài khoản",
+          hoTen:
+            customer?.hoTen || profile.name || profile.email || "Người dùng",
+          emailVerified:
+            profile.email_verified === true ||
+            profile.email_verified === "true",
+          identities: profile.identities,
+          username: profile["cognito:username"],
 
           email: profile.email || "",
 
@@ -103,6 +134,18 @@ export const AuthProvider = ({ children }) => {
     return cognito.removeUser();
   };
 
+  // Xóa phiên trên trình duyệt trước khi rời ứng dụng để kết thúc phiên Cognito.
+  async function logout() {
+    const url = new URL("/logout", import.meta.env.VITE_COGNITO_DOMAIN);
+    url.searchParams.set("client_id", cognitoAuthConfig.client_id);
+    url.searchParams.set(
+      "logout_uri",
+      cognitoAuthConfig.post_logout_redirect_uri,
+    );
+    await dangXuatLocal();
+    localStorage.removeItem("accessToken");
+    window.location.assign(url.toString());
+  }
   // Cung cấp trạng thái xác thực cho toàn ứng dụng.
   return (
     <AuthContext.Provider
@@ -112,7 +155,26 @@ export const AuthProvider = ({ children }) => {
         isAuthenticated,
         isLoading: cognito.isLoading,
         dangNhap,
-        dangXuatLocal,
+        logout,
+        customer,
+        profileError: saved?.token === accessToken && saved.error,
+        retryProfile: () => {
+          setSaved(null);
+          retry((n) => n + 1);
+        },
+        saveProfile: async (body) => {
+          const data = await api("/api/khach-hang/ho-so", {
+            method: "PUT",
+            headers: { Authorization: "Bearer " + accessToken },
+            body: JSON.stringify(body),
+          });
+          setSaved((previous) =>
+            previous?.token === accessToken
+              ? { token: accessToken, data }
+              : previous,
+          );
+          return data;
+        },
       }}
     >
       {children}
