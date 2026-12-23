@@ -1,0 +1,17 @@
+CREATE TABLE hoidap (
+    MaHoiDap BIGINT AUTO_INCREMENT PRIMARY KEY,
+    MaSP INT NOT NULL,
+    MaCauHoi BIGINT NULL,
+    MaKH INT NULL,
+    MaNhanVien INT NULL,
+    NoiDung VARCHAR(2000) NOT NULL,
+    HienThi TINYINT NOT NULL DEFAULT 1,
+    NgayTao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_hd_sp FOREIGN KEY (MaSP) REFERENCES sanpham(MaSP),
+    CONSTRAINT fk_hd_kh FOREIGN KEY (MaKH) REFERENCES khachhang(MaKH),
+    CONSTRAINT fk_hd_nv FOREIGN KEY (MaNhanVien) REFERENCES nhanvien(MaNhanVien),
+    CONSTRAINT fk_hd_parent FOREIGN KEY (MaCauHoi) REFERENCES hoidap(MaHoiDap),
+    CONSTRAINT ck_hd_author CHECK ((MaKH IS NULL) <> (MaNhanVien IS NULL)),
+    CONSTRAINT ck_hd_content CHECK (CHAR_LENGTH(TRIM(NoiDung)) > 0),
+    INDEX ix_hd_thread (MaSP, MaCauHoi, HienThi, MaHoiDap)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

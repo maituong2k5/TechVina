@@ -1,0 +1,8 @@
+ALTER TABLE diachi
+  MODIFY HoTenNguoiNhan VARCHAR(100) NOT NULL,
+  MODIFY TinhThanh VARCHAR(100) NOT NULL,
+  MODIFY PhuongXa VARCHAR(100) NOT NULL,
+  ADD COLUMN EmailNhanHang VARCHAR(254),
+  ADD COLUMN MaTinh INT,
+  ADD COLUMN MaQuan INT,
+  ADD INDEX idx_diachi_owner (MaKH,TrangThai,MacDinh);
