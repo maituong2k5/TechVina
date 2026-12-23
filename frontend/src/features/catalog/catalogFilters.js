@@ -28,18 +28,176 @@ const productImagePaths = {
   "iPhone 17 Pro":
     "/images/products/apple/iphone-17-pr/iphone-17-pro-cosmic-orange-pdp-image-position-1-cosmic-orange-color-vn-vi.webp",
 };
+// Thông số dự phòng cho danh mục mẫu khi dữ liệu kỹ thuật chưa được nhập trên API.
+const catalogSpecs = {
+  "iPhone 17 Pro Max": {
+    size: '6.9″',
+    display: "Super Retina XDR OLED",
+    refreshRate: "120 Hz",
+    chip: "Apple A19 Pro",
+  },
+  "iPhone 17 Pro": {
+    size: '6.3″',
+    display: "Super Retina XDR OLED",
+    refreshRate: "120 Hz",
+    chip: "Apple A19 Pro",
+  },
+  "Samsung Galaxy S26 Ultra": {
+    size: '6.9″',
+    display: "Dynamic AMOLED 2X",
+    refreshRate: "120 Hz",
+    chip: "Snapdragon 8 Elite Gen 5 for Galaxy",
+  },
+  "Samsung Galaxy A57 5G": {
+    size: '6.7″',
+    display: "Super AMOLED",
+    refreshRate: "120 Hz",
+    chip: "Exynos 1680",
+  },
+  "Xiaomi 17 5G": {
+    size: '6.3″',
+    display: "AMOLED",
+    refreshRate: "120 Hz",
+    chip: "Snapdragon 8 Elite Gen 5",
+  },
+  "Xiaomi 17T 5G": {
+    size: '6.59″',
+    display: "AMOLED",
+    refreshRate: "120 Hz",
+    chip: "Dimensity 8500-Ultra",
+  },
+  "OPPO Reno16 Pro 5G": {
+    size: '6.32″',
+    display: "AMOLED",
+    refreshRate: "144 Hz",
+    chip: "Dimensity 8550 SUPER",
+  },
+  "OPPO Reno16 5G": {
+    size: '6.32″',
+    display: "AMOLED",
+    refreshRate: "120 Hz",
+    chip: "Snapdragon 7 Gen 4",
+  },
+  "vivo X300 Pro 5G": {
+    size: '6.78″',
+    display: "AMOLED",
+    refreshRate: "120 Hz",
+    chip: "Dimensity 9500",
+  },
+  "vivo V70 FE 5G": {
+    size: '6.83″',
+    display: "AMOLED",
+    refreshRate: "120 Hz",
+    chip: "Dimensity 7360-Turbo",
+  },
+  "OnePlus 12": {
+    size: '6.82″',
+    display: "AMOLED",
+    refreshRate: "120 Hz",
+    chip: "Snapdragon 8 Gen 3",
+  },
+  "OnePlus 11": {
+    size: '6.7″',
+    display: "AMOLED",
+    refreshRate: "120 Hz",
+    chip: "Snapdragon 8 Gen 2",
+  },
+  "realme 16T 5G": {
+    size: '6.8″',
+    display: "LCD",
+    refreshRate: "144 Hz",
+    chip: "Dimensity 6300",
+  },
+  "realme 16 5G": {
+    size: '6.57″',
+    display: "AMOLED",
+    refreshRate: "120 Hz",
+    chip: "Dimensity 6400 Turbo",
+  },
+  "Google Pixel 8": {
+    size: '6.2″',
+    display: "OLED",
+    refreshRate: "120 Hz",
+    chip: "Google Tensor G3",
+  },
+  "Google Pixel 8 Pro": {
+    size: '6.7″',
+    display: "OLED",
+    refreshRate: "120 Hz",
+    chip: "Google Tensor G3",
+  },
+  "Sony Xperia 1": {
+    size: '6.5″',
+    display: "OLED",
+    refreshRate: "60 Hz",
+    chip: "Snapdragon 855",
+  },
+  "Sony Xperia 1 V": {
+    size: '6.5″',
+    display: "OLED",
+    refreshRate: "120 Hz",
+    chip: "Snapdragon 8 Gen 2",
+  },
+  "ASUS Zenfone 9": {
+    size: '5.9″',
+    display: "AMOLED",
+    refreshRate: "120 Hz",
+    chip: "Snapdragon 8+ Gen 1",
+  },
+  "ASUS ROG Phone": {
+    size: '6.0″',
+    display: "AMOLED",
+    refreshRate: "90 Hz",
+    chip: "Snapdragon 845",
+  },
+  "Xiaomi 15": {
+    size: '6.36″',
+    display: "AMOLED",
+    refreshRate: "120 Hz",
+    chip: "Snapdragon 8 Elite",
+  },
+  "Xiaomi 15 Ultra": {
+    size: '6.73″',
+    display: "AMOLED",
+    refreshRate: "120 Hz",
+    chip: "Snapdragon 8 Elite",
+  },
+  "Xiaomi 15T": {
+    size: '6.83″',
+    display: "AMOLED",
+    refreshRate: "120 Hz",
+    chip: "Dimensity 8400-Ultra",
+  },
+  "iPhone Duo": {
+    size: '7.6″',
+    display: "OLED",
+    refreshRate: "120 Hz",
+    chip: "Apple A20 Pro",
+  },
+};
 export const catalogCover = (name) =>
   productImagePaths[name] ||
   (Object.hasOwn(covers, name)
     ? "/images/products/catalog/" + covers[name]
     : null);
-const gb = (value) => parseInt(value, 10);
+const gb = (value) => {
+  const parsed = parseInt(value, 10);
+  return Number.isFinite(parsed) ? parsed : null;
+};
 const capacity = (value) =>
-  value >= 1024 ? value / 1024 + " TB" : value + " GB";
+  value == null
+    ? null
+    : value >= 1024
+      ? value / 1024 + " TB"
+      : value + " GB";
 const asGB = (label) => parseFloat(label) * (label.endsWith("TB") ? 1024 : 1);
 export function listingItem(row) {
   const p = fromApi(row.phone);
-  const size = row.screenSize?.replace(/\s*inch$/i, "″");
+  const fallback = catalogSpecs[p.name] || {};
+  const size = row.screenSize?.replace(/\s*inch$/i, "″") || fallback.size;
+  const display = row.display || fallback.display;
+  const refreshRate = row.refreshRate || fallback.refreshRate;
+  const chip = row.chip || fallback.chip;
   const priceBand = budgets.find(
     ([, , min, max]) => p.price >= min * 1e6 && p.price < max * 1e6,
   );
@@ -51,12 +209,12 @@ export function listingItem(row) {
     hang: p.brand.toLowerCase(),
     gia: String(priceBand?.[2]),
     man: size,
-    chip: row.chip,
+    chip,
     released: row.released || "",
     sold: row.sold,
     specs: {
-      screen: [size, row.display, row.refreshRate].filter(Boolean).join(" · "),
-      chip: row.chip,
+      screen: [size, display, refreshRate].filter(Boolean).join(" · "),
+      chip,
       rating: { soLuotDanhGia: row.reviews, diemTrungBinh: row.score },
     },
   };

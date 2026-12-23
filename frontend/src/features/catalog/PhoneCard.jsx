@@ -60,7 +60,12 @@ export default function PhoneCard({ phone: p, cache }) {
       <div className="tv-card-info">
         <strong>{p.name}</strong>
         <span>
-          {p.specs ? p.rom : [p.ram, p.rom].filter(Boolean).join(" · ")}
+          {[
+            p.ram ? `${p.ram} RAM` : null,
+            p.rom ? `${p.rom} ROM` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
         <div className="tv-price">
           {money(p.price)} {sale && <del>{money(p.original)}</del>}
