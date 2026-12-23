@@ -21,10 +21,18 @@ const covers = {
   "ASUS Zenfone 9": "asus-zenfone-9.jpg",
   "ASUS ROG Phone": "asus-rog-phone.jpg",
 };
+// Ảnh có sẵn trong bộ ảnh Apple; dùng làm ảnh bìa khi API chưa có ảnh đại diện.
+const productImagePaths = {
+  "iPhone 17 Pro Max":
+    "/images/products/apple/iphone-17-prm/iphone-17-pro-max-cosmic-orange-pdp-image-position-1-cosmic-orange-color-vn-vi.webp",
+  "iPhone 17 Pro":
+    "/images/products/apple/iphone-17-pr/iphone-17-pro-cosmic-orange-pdp-image-position-1-cosmic-orange-color-vn-vi.webp",
+};
 export const catalogCover = (name) =>
-  Object.hasOwn(covers, name)
+  productImagePaths[name] ||
+  (Object.hasOwn(covers, name)
     ? "/images/products/catalog/" + covers[name]
-    : null;
+    : null);
 const gb = (value) => parseInt(value, 10);
 const capacity = (value) =>
   value >= 1024 ? value / 1024 + " TB" : value + " GB";
