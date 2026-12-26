@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import api from "../../services/api";
+import api, { ApiError } from "../../services/api";
 
 const endpoint = "/api/dia-chi";
 export const addressLabels = {
@@ -106,9 +106,12 @@ export function useAddressBook(user, token, fill) {
             : "Đã xóa địa chỉ.",
       );
       return true;
-    } catch {
+    } catch (error) {
+      console.error("Address book update failed:", error);
       setError(
-        "Không thể cập nhật sổ địa chỉ. Hãy kiểm tra thông tin và thử lại.",
+        error instanceof ApiError
+          ? `Không thể cập nhật sổ địa chỉ (HTTP ${error.status}). Hãy kiểm tra API phía server.`
+          : "Không thể kết nối tới API sổ địa chỉ. Hãy kiểm tra kết nối và thử lại.",
       );
     } finally {
       setBusy(false);

@@ -1,6 +1,16 @@
 // Lấy địa chỉ Backend từ biến môi trường.
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
 
+export class ApiError extends Error {
+  constructor(endpoint, status, statusText) {
+    const statusLabel = [status, statusText].filter(Boolean).join(" ");
+    super(`API Error: ${statusLabel}`);
+    this.name = "ApiError";
+    this.endpoint = endpoint;
+    this.status = status;
+  }
+}
+
 /**
  * Hàm gọi API dùng chung cho toàn bộ ứng dụng.
  *
@@ -30,7 +40,7 @@ const api = async (endpoint, options = {}) => {
       const detail = await response.json().catch(() => null);
       if (detail?.message) throw new Error(detail.message);
     }
-    throw new Error(`API Error: ${response.status} - ${response.statusText}`);
+    throw new ApiError(endpoint, response.status, response.statusText);
   }
 
   // Xử lý trường hợp API không trả về nội dung

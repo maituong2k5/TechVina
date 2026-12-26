@@ -1,4 +1,5 @@
 import { addressLabels } from "../../features/addresses/useAddressBook";
+import { FiTrash2 } from "react-icons/fi";
 export function AddressBook({ book }) {
   const { rows, local, selected, choose, change, busy } = book;
   return (
@@ -70,9 +71,11 @@ export function AddressBook({ book }) {
                   <button
                     type="button"
                     disabled={busy}
+                    aria-label={`Xóa địa chỉ của ${info.hoTenNguoiNhan}`}
+                    title="Xóa địa chỉ"
                     onClick={() => change("delete", id)}
                   >
-                    Xóa
+                    <FiTrash2 aria-hidden="true" /> Xóa
                   </button>
                 </div>
               </div>
