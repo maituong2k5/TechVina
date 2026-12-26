@@ -418,6 +418,9 @@ $line: 1px solid #dde7f6;
       margin: 6px 0;
       font-size: 12px;
       button:last-child {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
         color: #bd2418;
       }
     }

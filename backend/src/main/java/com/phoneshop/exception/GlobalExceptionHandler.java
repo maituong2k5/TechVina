@@ -1,5 +1,6 @@
 package com.phoneshop.exception;
 
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -197,8 +198,19 @@ public class GlobalExceptionHandler {
             DataIntegrityViolationException exception,
             HttpServletRequest request) {
 
-        logger.warn("Vi phạm ràng buộc dữ liệu tại API {}",
-                request.getRequestURI());
+        Throwable cause = exception.getMostSpecificCause();
+        if (cause instanceof SQLException sqlException) {
+            logger.warn(
+                    "Vi phạm ràng buộc dữ liệu tại API {} (sqlState={}, vendorCode={})",
+                    request.getRequestURI(),
+                    sqlException.getSQLState(),
+                    sqlException.getErrorCode());
+        } else {
+            logger.warn(
+                    "Vi phạm ràng buộc dữ liệu tại API {} (cause={})",
+                    request.getRequestURI(),
+                    cause.getClass().getSimpleName());
+        }
 
         return taoPhanHoiLoi(
                 HttpStatus.CONFLICT,
