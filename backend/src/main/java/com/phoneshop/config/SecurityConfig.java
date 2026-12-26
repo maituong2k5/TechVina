@@ -112,6 +112,7 @@ public class SecurityConfig {
 
             auth.requestMatchers(HttpMethod.POST, "/api/gio-hang/bao-gia").permitAll();
 
+            auth.requestMatchers(HttpMethod.POST, "/api/webhooks/sepay").permitAll();
             auth.requestMatchers("/api/thanh-toan/**").hasRole(RoleConfig.CUSTOMER);
             // ================= HEALTH CHECK =================
 
