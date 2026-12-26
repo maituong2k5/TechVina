@@ -16,6 +16,13 @@ function Payment({ orderKey }) {
   const [attempt, retry] = useState(0);
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState("");
+  const [now, setNow] = useState(Date.now);
+  const expires = Date.parse(data?.expires);
+  useEffect(() => {
+    if (data?.status !== "PENDING" || !Number.isFinite(expires)) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [data?.status, expires]);
   useEffect(() => {
     const controller = new AbortController();
     let timer;
@@ -29,6 +36,7 @@ function Payment({ orderKey }) {
         );
         if (controller.signal.aborted) return;
         setFailed(false);
+        setNow(Date.now());
         setData(next);
         if (next.status !== "PENDING" || next.method === "COD") return;
         timer = setTimeout(load, 5000);
@@ -65,7 +73,8 @@ function Payment({ orderKey }) {
   if (!data) return <p role="status">Đang kiểm tra giao dịch…</p>;
   if (data.method === "VIETQR" && data.status === "PAID")
     return <Navigate replace to={"/order-success/" + data.id} />;
-  const pending = data.status === "PENDING" && data.method !== "COD";
+  const pending = data.status === "PENDING" && data.method === "VIETQR";
+  const seconds = Math.ceil((expires - now) / 1000);
   const paid = data.status === "PAID";
   const title = {
     PAID: "Đã thanh toán",
@@ -96,11 +105,20 @@ function Payment({ orderKey }) {
       <strong className="amount">{money(data.total)}</strong>
       {pending && (
         <>
-          <p>Hạn thanh toán {new Date(data.expires).toLocaleString("vi-VN")}</p>
-          {data.account && (
+          {seconds > 0 ? (
+            <p>
+              Thời gian chuyển khoản còn lại{" "}
+              <strong role="timer">
+                {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+              </strong>
+            </p>
+          ) : (
+            <p>Vui lòng tạm dừng chuyển khoản. Đang kiểm tra thời hạn với hệ thống.</p>
+          )}
+          {seconds > 0 && data.account && (
             <>
               <div className="qr-code">
-                <strong>VietinBank · VietQR</strong>
+                <strong>{data.bank} · VietQR</strong>
                 <QRCodeSVG
                   size={256}
                   marginSize={4}
@@ -119,12 +137,13 @@ function Payment({ orderKey }) {
                   ["Ngân hàng", data.bank],
                   ["Chủ tài khoản", data.name],
                   ["Số tài khoản", data.account],
+                  ["Số tiền", String(data.total)],
                   ["Nội dung", data.ref],
                 ].map(([label, value], i) => (
                   <div key={label}>
                     <dt>{label}</dt>
                     <dd>
-                      {value}
+                      {label === "Số tiền" ? money(data.total) : value}
                       {i >= 2 && (
                         <button
                           aria-label={"Sao chép " + label}
@@ -140,7 +159,7 @@ function Payment({ orderKey }) {
               <span role="status">{copied}</span>
               <p>
                 Kiểm tra người nhận, chuyển đúng số tiền và giữ nguyên nội dung.
-                Trang tự cập nhật sau khi nhân viên đối chiếu sao kê.
+                Trang tự cập nhật khi hệ thống xác nhận đã nhận tiền.
               </p>
             </>
           )}

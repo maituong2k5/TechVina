@@ -86,6 +86,41 @@ public class OnlinePaymentService {
                 rs.getTimestamp(4).toLocalDateTime(),rs.getString(5)));
     }
 
+    // Only call after verifying the provider signature, bank and incoming direction.
+    @Transactional
+    public boolean confirmIncoming(String account, Receipt receipt, LocalDateTime creditedAt, String provider) {
+        if (!gateway.enabled() || !gateway.account().equals(account) || creditedAt == null
+                || receipt == null || receipt.ref() == null || receipt.amount() == null
+                || receipt.amount().signum() <= 0 || receipt.transaction() == null
+                || !receipt.transaction().matches("[A-Za-z0-9._/-]{3,80}")
+                || provider == null || !provider.matches("[A-Za-z0-9_-]{1,32}")) return false;
+
+        var ids = db.queryForList("""
+            SELECT MaDH FROM giaodichonline
+            WHERE Kenh='VIETQR' AND ThamChieu=? AND TaiKhoanNhan=?
+              AND BatDau<=? AND HetHan>?
+            """, Integer.class, receipt.ref(), account, creditedAt, creditedAt);
+        if (ids.size() != 1) return false;
+        int id = ids.get(0);
+        var states = db.queryForList("SELECT MaTrangThai FROM donhang WHERE MaDH=? FOR UPDATE", Integer.class, id);
+        if (states.isEmpty() || states.get(0) == 6) return false;
+
+        var matches = db.queryForList("""
+            SELECT g.MaGiaoDich, t.TrangThai FROM giaodichonline g
+            JOIN thanhtoan t ON t.MaDH=g.MaDH JOIN donhang d ON d.MaDH=g.MaDH
+            WHERE g.MaDH=? AND g.ThamChieu=? AND g.TaiKhoanNhan=?
+              AND t.PhuongThuc='VIETQR' AND t.SoTien=? AND t.SoTien=d.TongTien FOR UPDATE
+            """, id, receipt.ref(), account, receipt.amount());
+        if (matches.size() != 1) return false;
+        var row = matches.get(0);
+        if (row.get("MaGiaoDich") != null)
+            return receipt.transaction().equalsIgnoreCase(row.get("MaGiaoDich").toString())
+                    && "DA_THANH_TOAN".equals(row.get("TrangThai"));
+        if (!"CHUA_THANH_TOAN".equals(row.get("TrangThai"))) return false;
+        confirm(id, receipt, "webhook/" + provider);
+        return true;
+    }
+
     // Lock the order before payment, in the same order as cancellation.
     @Transactional
     public void confirm(int id, Receipt receipt, String actor) {

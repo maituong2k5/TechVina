@@ -16,9 +16,9 @@ import {
   FiChevronRight,
   FiTruck,
   FiCreditCard,
-  FiHome,
   FiShoppingBag,
 } from "react-icons/fi";
+import { BsQrCodeScan } from "react-icons/bs";
 import { Storefront } from "../../layouts/storefront/Storefront";
 import { money } from "../../features/catalog/catalog";
 import { groupItems } from "../../features/cart/cartGroups";
@@ -40,17 +40,23 @@ const Checkout = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [payment, setPayment] = useState("COD");
-  const [methods, setMethods] = useState({});
+  const [qrState, setQrState] = useState("loading");
+  const [methodsAttempt, retryMethods] = useState(0);
   useEffect(() => {
     if (!accessToken) return;
     const controller = new AbortController();
+    setQrState("loading");
     getPayment("methods", accessToken, controller.signal)
-      .then(setMethods)
+      .then((methods) => {
+        if (controller.signal.aborted) return;
+        if (typeof methods?.VIETQR !== "boolean") throw new Error();
+        setQrState(methods.VIETQR ? "ready" : "disabled");
+      })
       .catch(() => {
-        if (!controller.signal.aborted) setMethods({});
+        if (!controller.signal.aborted) setQrState("failed");
       });
     return () => controller.abort();
-  }, [accessToken]);
+  }, [accessToken, methodsAttempt]);
 
   // Chế độ nhập địa chỉ giao hàng.
   // "new": Địa chỉ sau sáp nhập.
@@ -152,6 +158,10 @@ const Checkout = () => {
 
   // Kiểm tra thông tin trước khi xác nhận đặt hàng.
   const handleCheckout = async () => {
+    if (payment === "VIETQR" && qrState !== "ready") {
+      setCheckoutError("Vui lòng kiểm tra lại VietQR hoặc chọn thanh toán khi nhận hàng.");
+      return;
+    }
     // Ngăn gửi nhiều yêu cầu cùng lúc.
     if (isSubmitting || !quote.ready || !cartItems.length) return;
 
@@ -540,11 +550,14 @@ const Checkout = () => {
                     "Thanh toán bằng tiền mặt khi nhận hàng",
                   ],
                   [
-                    FiHome,
-                    "Chuyển khoản ngân hàng",
-                    methods.VIETQR
-                      ? "Quét VietQR VietinBank theo đơn hàng. Nhân viên xác nhận sau khi nhận tiền."
-                      : "VietQR chưa được cấu hình",
+                    BsQrCodeScan,
+                    "Chuyển khoản bằng VietQR",
+                    {
+                      loading: "Đang kiểm tra phương thức thanh toán…",
+                      ready: "Đặt hàng để nhận mã QR có sẵn số tiền và nội dung chuyển khoản. Mã có hiệu lực 15 phút.",
+                      disabled: "Tạm ngừng nhận chuyển khoản. Bạn có thể thanh toán khi nhận hàng.",
+                      failed: "Chưa tải được thông tin chuyển khoản.",
+                    }[qrState],
                   ],
                 ].map(([Icon, title, description], i) => (
                   <label key={title} className="choice payment">
@@ -554,7 +567,7 @@ const Checkout = () => {
                       value={i === 0 ? "COD" : "VIETQR"}
                       checked={payment === (i === 0 ? "COD" : "VIETQR")}
                       onChange={(e) => setPayment(e.target.value)}
-                      disabled={i !== 0 && !methods.VIETQR}
+                      disabled={i !== 0 && qrState !== "ready"}
                     />
                     <Icon />
                     <span>
@@ -563,6 +576,11 @@ const Checkout = () => {
                     </span>
                   </label>
                 ))}
+                {qrState === "failed" && (
+                  <button type="button" className="btn btn-link" onClick={() => retryMethods(n => n + 1)}>
+                    Thử tải lại VietQR
+                  </button>
+                )}
               </section>
               <section className="cart-panel">
                 <h2>D. Ghi chú đơn hàng</h2>
@@ -655,7 +673,7 @@ const Checkout = () => {
                 ? "Đang đặt hàng…"
                 : payment === "COD"
                   ? "Đặt hàng"
-                  : "Đặt hàng và thanh toán"}
+                  : "Đặt hàng và nhận mã QR"}
             </button>
           </Summary>
         </div>
